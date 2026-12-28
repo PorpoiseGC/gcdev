@@ -26,6 +26,7 @@ static inline void gc_zone_end_(u8 *id) { gc_event('E', *id); }
 /* Times the rest of the enclosing block. Zones nest. One thread only. */
 #define GC_ZONE(name) static u8 GC_CAT(gc_zid_, __LINE__); if (!GC_CAT(gc_zid_, __LINE__)) GC_CAT(gc_zid_, __LINE__) = gc_zone_id(name); \
 	u8 GC_CAT(gc_zone_, __LINE__) __attribute__((cleanup(gc_zone_end_))) = GC_CAT(gc_zid_, __LINE__); gc_event('B', GC_CAT(gc_zone_, __LINE__))
+/* Part of a self-test: the condition must be true. The message is written as for printf. */
 #define GC_CHECK(cond, ...) gc_check_(!!(cond), __FILE__, __LINE__, __VA_ARGS__)
 
 #else

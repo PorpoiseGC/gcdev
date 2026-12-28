@@ -25,7 +25,9 @@ Needs a Mac with Docker, `brew install ffmpeg imagemagick`, Python 3.12 or later
 2. Build the windowless Dolphin once, about 3 minutes: `gcdev setup-dolphin PATH-TO-DOLPHIN-SOURCE`. SD card tests need a Dolphin that emulates SD cards on a GameCube; the stock one does not. It builds a private copy with the fixes from `patches/dolphin` and leaves your source folder alone. **`gcdev doctor` should show `3d76e32+5`.** With no `+5`, build it again: older ones can crash or freeze on the network link.
 3. Check: `gcdev doctor`, then `cd examples/selftest && gcdev sd sd.img && gcdev test`
 
-Then see [projects](docs/projects.md) to add it to a program, [flows](docs/flows.md) to write tests, [profiling](docs/profiling.md), [the console](docs/console.md), and [releases](docs/releases.md). Agents should read [the skill](skill/SKILL.md).
+Then make [your first program](docs/first-program.md), or look at [what is in the box](docs/features.md). When something goes wrong there are [tests](docs/testing.md) and [crashes](docs/crashes.md), and the [reference](docs/api/README.md) has every command and function.
+
+See [projects](docs/projects.md) to add it to a program, [flows](docs/flows.md) to write tests, [profiling](docs/profiling.md), [the console](docs/console.md), and [releases](docs/releases.md). Agents should read [the skill](skill/SKILL.md).
 
 ## What to trust
 

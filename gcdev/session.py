@@ -33,10 +33,12 @@ class Session:
 
     # ---- what a flow uses ----
     def step(self, title):
+        """Starts a step. Its title is in the report, and is the caption in the video."""
         self.steps.append({'n': len(self.steps) + 1, 'title': title, 'at': round(time.time() - self.t0, 2)})
         if not self.quiet: print(f"  {self.steps[-1]['at']:6.2f}s  {title}")
 
     def until(self, what, test, timeout=15):
+        """Waits until `test()` gives something true, and returns it. `what` says in the error what was missing."""
         end = time.time() + timeout
         while True:
             self.pump()
@@ -58,27 +60,31 @@ class Session:
     def recent_pcs(self): return []
 
     def wait(self, seconds):
+        """Lets time pass. Prefer to wait for a mark, a line or a value."""
         end = time.time() + seconds; self.until(f'{seconds:g}s to pass', lambda: time.time() >= end, seconds + 5)
 
     def wait_log(self, pattern, timeout=15):
-        """Wait for program output after the last match, so an old line never satisfies a new wait."""
+        """Waits for program output after the last match, so an old line never satisfies a new wait."""
         def test():
             m = re.compile(pattern).search(self.text, self.pos)
             if m: self.pos = m.end()
             return m
         return self.until(f'output matching /{pattern}/', test, timeout)
 
-    def wait_mark(self, name, timeout=20): return self.wait_log(rf'@gc mark {re.escape(name)}\b', timeout)
+    def wait_mark(self, name, timeout=20):
+        """Waits until the program calls `gc_mark(name)`."""
+        return self.wait_log(rf'@gc mark {re.escape(name)}\b', timeout)
     def value(self, name, kind='u32'):
         """The live value of a global or static 32-bit variable: u32, s32 or f32."""
         if name not in self.watched: raise FlowError(f'{name} is not watched. Add it to WATCH at the top of the flow.')
         v = self.until(f'the first value of {name}', lambda: [self.values[name]] if name in self.values else None, 10)[0]
         return struct.unpack('>' + {'u32': 'I', 's32': 'i', 'f32': 'f'}[kind], struct.pack('>I', v))[0]
     def wait_value(self, name, test, kind='u32', timeout=10):
+        """Waits until a watched variable has this value, or until `test(value)` is true. Returns the value."""
         want = test if callable(test) else lambda v: v == test
         self.until(f'{name}' + ('' if callable(test) else f' == {test}'), lambda: want(self.value(name, kind)), timeout); return self.value(name, kind)
     def expect_crash(self, function, timeout=10):
-        """For testing crash reports: wait for a crash in this function, then carry on as a pass."""
+        """For testing crash reports: waits for a crash in this function, then carries on as a pass."""
         end = time.time() + timeout
         while 'pc' not in (self.crash or {}):
             if time.time() > end: raise FlowError('no crash happened')
@@ -87,6 +93,7 @@ class Session:
         self.expect(self.expected_crash, f'the crash was in {at}, not {function}')
     expected_crash = False
     def expect(self, ok, message):
+        """Fails the flow with this message, unless `ok` is true."""
         self.checks.append({'ok': bool(ok), 'message': message})
         if not ok: raise FlowError(message)
     def pad_wait(self):
@@ -94,9 +101,15 @@ class Session:
         if self.pad_live or 'gcdev_args' not in self.elf.data: return
         end = time.time() + 5; self.until('the controller to be detected', lambda: self.pad_live or time.time() > end, 6); self.pad_live = True
     pad_live = False
-    def hold(self, button): self.pad_wait(); self.buttons |= BITS[button]; self.send_buttons()
-    def release(self, button): self.buttons &= ~BITS[button]; self.send_buttons()
-    def press(self, button, hold=.1): self.hold(button); self.wait(hold); self.release(button); self.wait(hold)
+    def hold(self, button):
+        """Presses a button and keeps it down: A B X Y Z START L R D_UP D_DOWN D_LEFT D_RIGHT."""
+        self.pad_wait(); self.buttons |= BITS[button]; self.send_buttons()
+    def release(self, button):
+        """Lets go of a button."""
+        self.buttons &= ~BITS[button]; self.send_buttons()
+    def press(self, button, hold=.1):
+        """Presses a button for `hold` seconds, and lets go."""
+        self.hold(button); self.wait(hold); self.release(button); self.wait(hold)
     buttons = 0
 
     def match(self, name, tolerance=.0005, ignore=(), timeout=4):
@@ -257,8 +270,12 @@ class Dolphin(Session):
         for n, b in BITS.items():
             if (self.buttons ^ self.sent) & b: self.send(('PRESS ' if self.buttons & b else 'RELEASE ') + n)
         self.sent = self.buttons
-    def stick(self, x, y, which='MAIN'): self.send(f'SET {which} {(x + 1) / 2} {(y + 1) / 2}')
-    def trigger(self, which, amount): self.pad_wait(); self.send(f'SET {which} {amount}')
+    def stick(self, x, y, which='MAIN'):
+        """Moves the stick, from -1 to 1 each way; up is positive. `which='C'` is the C-stick."""
+        self.send(f'SET {which} {(x + 1) / 2} {(y + 1) / 2}')
+    def trigger(self, which, amount):
+        """Pulls the trigger 'L' or 'R', from 0 to 1. A real one also clicks at the end, so `hold('L')` too if that matters."""
+        self.pad_wait(); self.send(f'SET {which} {amount}')
 
     def frames(self):
         """Frame files in time order. Dolphin writes one only when the picture changes, so time comes from the file."""
@@ -269,6 +286,7 @@ class Dolphin(Session):
         return sorted(self.seen, key=lambda p: (self.seen[p], len(p), p))
 
     def shot(self, name, force=False):
+        """Takes a picture."""
         def ready():
             return next((p for p in reversed(self.frames()[-4:]) if open(p, 'rb').read().endswith(b'IEND\xaeB`\x82')), None)
         if force: src = ready()
