@@ -1,0 +1,9 @@
+name = "cube"
+elf = "cube-dev.elf"
+
+[budget.default]
+frame_ms_p99 = 17.0
+long_frames = 0
+"cpu.logic" = 0.5
+overdraw = 1.5
+draws = 4

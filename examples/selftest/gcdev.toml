@@ -1,0 +1,12 @@
+name = "selftest"
+elf = "selftest-dev.elf"
+
+[test.self]
+[test.files]
+args = { scene = "files" }
+sd = "sd.img"
+
+[budget.load]
+"cpu.work" = 16
+overdraw = 3.0
+draws = 3

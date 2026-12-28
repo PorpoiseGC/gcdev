@@ -1,0 +1,9 @@
+.gcdev/
+.gcdev-worktrees/
+build/
+build-dev/
+*.elf
+*.dol
+*.img
+__pycache__/
+.DS_Store
