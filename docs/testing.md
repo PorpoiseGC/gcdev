@@ -50,7 +50,7 @@ def flow(gc):
     gc.shot('paused')
 ```
 
-It presses real buttons, and reads the real variables of the running program by their names in your code. When it ends, you have pictures and a film with the steps as captions. [Flows](flows.md) has everything it can do.
+It presses real buttons, and reads the real variables of the running program by their names in your code. When it ends, you have pictures and a film with sound, and with the steps as captions. [Flows](flows.md) has everything it can do.
 
 ## Pictures
 

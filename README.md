@@ -6,7 +6,7 @@ A fast development loop for GameCube homebrew: build in under a second, run with
 gcdev new my-game            # a project that passes its tests on the first run
 gcdev dev                    # rebuild and relaunch on every save, with the log
 gcdev test                   # every self-test and flow, in parallel
-gcdev flow controls          # one scripted scenario, with pictures and a captioned video
+gcdev flow controls          # one scripted scenario, with pictures and a captioned video with sound
 gcdev compare controls main  # the same scenario before and after a change, side by side
 gcdev report 'New menu'      # one page for a person to review
 gcdev release 1.0.0          # SD zip, disc image, card file; started and checked, not published

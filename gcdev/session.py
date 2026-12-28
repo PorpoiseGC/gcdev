@@ -210,7 +210,7 @@ class Dolphin(Session):
             subprocess.run(['cp', '-c', self.sd, P / 'sd.img'], check=True); core |= {'SerialPort2': '15', 'SP2SDCardPath': P / 'sd.img', 'SlotB': '255'}
         core |= self.settings
         ini = lambda d: ''.join(f'[{s}]\n' + ''.join(f'{k} = {v}\n' for k, v in kv.items()) for s, kv in d.items())
-        (P / 'Config/Dolphin.ini').write_text(ini({'Analytics': {'Enabled': 'False', 'PermissionAsked': 'True'}, 'Core': core, 'Interface': {'ConfirmStop': 'False', 'UsePanicHandlers': 'False'}, 'DSP': {'Backend': 'No Audio Output'}, 'Input': {'BackgroundInput': 'True'}, 'Movie': {'DumpFrames': 'True', 'DumpFramesSilent': 'True'}, 'AutoUpdate': {'UpdateTrack': ''}}))
+        (P / 'Config/Dolphin.ini').write_text(ini({'Analytics': {'Enabled': 'False', 'PermissionAsked': 'True'}, 'Core': core, 'Interface': {'ConfirmStop': 'False', 'UsePanicHandlers': 'False'}, 'DSP': {'Backend': 'No Audio Output', 'DumpAudio': str(self.want_video), 'DumpAudioSilent': 'True'}, 'Input': {'BackgroundInput': 'True'}, 'Movie': {'DumpFrames': 'True', 'DumpFramesSilent': 'True'}, 'AutoUpdate': {'UpdateTrack': ''}}))
         (P / 'Config/GFX.ini').write_text(ini({'Settings': {'DumpFramesAsImages': 'True'}, 'GameSpecific': {'PerfQueriesEnable': 'True'}, 'Hacks': {'SkipDuplicateXFBs': 'False', 'EFBAccessEnable': 'True', 'XFBToTextureEnable': 'False', 'ImmediateXFBEnable': 'False'}}))
         (P / 'Config/Logger.ini').write_text(ini({'Logs': dict.fromkeys(('OSREPORT', 'BOOT', 'MASTER', 'POWERPC', 'VIDEO'), 'True'), 'Options': {'Verbosity': 3, 'WriteToConsole': 'True', 'WriteToFile': 'False'}}))
         axes = ''.join(f'{s}/{d} = `Axis {a}`\n' for s, n in (('Main Stick', 'MAIN'), ('C-Stick', 'C')) for d, a in (('Up', n + ' Y +'), ('Down', n + ' Y -'), ('Left', n + ' X -'), ('Right', n + ' X +')))
@@ -230,6 +230,8 @@ class Dolphin(Session):
         self.log = open(P / 'log', 'wb')
         cmd = [APPS[self.backend], *(['-p', 'headless'] if self.backend == 'headless' else ['-b']), '-u', P, '-e', prog]
         self.t0 = time.time(); self.p = subprocess.Popen([str(c) for c in cmd], stdout=self.log, stderr=self.log)
+        self.sound = media.Sound(P / 'Dump/Audio') if self.want_video else None                        # the speakers stay quiet; Dolphin writes the sound to a file
+        if self.sound: threading.Thread(target=self.sound.watch, daemon=True).start()
 
     def memory(self):
         while True:
@@ -316,7 +318,7 @@ class Dolphin(Session):
         fs = self.frames()                                                                            # the newest frame is only written on exit
         if fs and 'gcdev_crash' not in self.elf.data and 'pc' not in (self.crash or {}): self.read_crash_screen(fs[-1])   # even without a signal: a crash must never count as a pass
         if fs and not self.shots: self.keep('final picture', lambda out: shutil.copy(fs[-1], out))
-        if fs and self.want_video: media.video(fs, self.seen, self.t0, wall, self.steps, self.dir / 'video.mp4', self.tmp, {'before': 'Before   ', 'after': 'After   '}.get(self.label, ''))
+        if fs and self.want_video: media.video(fs, self.seen, self.t0, wall, self.steps, self.dir / 'video.mp4', self.tmp, {'before': 'Before   ', 'after': 'After   '}.get(self.label, ''), self.sound)
         r = super().report(error, wall); shutil.rmtree(self.tmp, ignore_errors=True); return r
 
 

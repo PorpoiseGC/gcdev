@@ -1,5 +1,5 @@
 """Tests that need no emulator: python3 -m unittest discover tests. The rest is covered by `gcdev test` in examples/selftest."""
-import socket, struct, subprocess, sys, tempfile, threading, time, unittest, zlib
+import array, socket, struct, subprocess, sys, tempfile, threading, time, unittest, wave, zlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
 from gcdev import hw, media, pack, perf, release
@@ -121,6 +121,31 @@ class Card(unittest.TestCase):
     def test_a_long_name_is_refused(self):
         from gcdev import card
         with self.assertRaises(SystemExit): card.short('much-too-long.dol')
+
+
+class Films(unittest.TestCase):
+    def play(self, t, rows, name='dspdump0.wav', rate=1000, level=1000):
+        """Lets a sound file grow: `rows` has the Mac's time and the samples so far."""
+        self.sound = getattr(self, 'sound', None) or media.Sound(Path(t)); f = Path(t) / name
+        for now, n in rows: f.write_bytes(b'RIFF' + bytes(20) + struct.pack('<I', rate) + bytes(16) + struct.pack('<hh', level, level) * n); self.sound.look(now)
+
+    def test_a_slow_dolphin_still_makes_a_film_at_full_speed(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.play(t, [(100 + i * .2, i * 100) for i in range(1, 21)])                      # 2 seconds of sound took 4
+            out, film = self.sound.finish(Path(t) / 'out.wav', 104)
+            self.assertAlmostEqual(film(104) - film(102), 1, 2)
+            with wave.open(str(out)) as w: self.assertEqual(w.getframerate(), 1000); self.assertEqual(array.array('h', w.readframes(9999)), array.array('h', [1000] * 4000))   # nothing lost, nothing between
+
+    def test_a_pause_in_the_sound_is_as_long_as_it_was(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.play(t, [(10.1, 100), (10.2, 200), (13.2, 300)]); out, film = self.sound.finish(Path(t) / 'out.wav', 13.2)
+            self.assertAlmostEqual(film(13.2) - film(10.2), 3, 3)
+            with wave.open(str(out)) as w: a = array.array('h', w.readframes(9999))[::2]
+            self.assertEqual((len(a), a[199], a[200], a[3099], a[3100]), (3200, 1000, 0, 0, 1000))
+
+    def test_silence_makes_a_film_without_sound(self):
+        with tempfile.TemporaryDirectory() as t: self.play(t, [(1, 100), (1.1, 200)], level=0); self.assertIsNone(self.sound.finish(Path(t) / 'out.wav', 1.1)[0])
+        with tempfile.TemporaryDirectory() as t: out, film = media.Sound(Path(t)).finish(Path(t) / 'out.wav', 5); self.assertIsNone(out); self.assertEqual(film(3), 3)
 
 
 class PrivateNetwork(unittest.TestCase):

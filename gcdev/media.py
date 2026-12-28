@@ -1,5 +1,5 @@
-"""Pictures and video."""
-import struct, subprocess, zlib
+"""Pictures, sound and video."""
+import array, bisect, struct, subprocess, time, wave, zlib
 
 FONT = '/System/Library/Fonts/Supplemental/Arial.ttf'
 
@@ -21,8 +21,60 @@ def yuyv_png(data, w, h, path):
     png(path, w, h, bytes(out))
 
 
-def video(files, times, t0, wall, steps, out, tmp, prefix=''):
-    """Real-time video from frame files; each step's title is laid under the span it covers."""
+class Sound:
+    """What a program played, from the files that Dolphin writes. It is also the clock of the film: Dolphin runs a little faster and slower all the time, and so do its pictures, but the console plays an exact number of samples in a second."""
+    PAUSE = .5            # seconds without a new sample: the program stopped its sound, so the Mac's clock counts
+    HEAD = 44             # bytes before the samples in a WAV file
+
+    def __init__(self, folder): self.folder, self.grew, self.open = folder, {}, True
+
+    def watch(self):
+        """Notes when each file grows. Runs beside the program, until `open` is false."""
+        while self.open: self.look(time.time()); time.sleep(.004)
+
+    def look(self, now):
+        for f in self.folder.glob('*dspdump*.wav') if self.folder.exists() else ():      # Dolphin starts a new file when the program changes the rate
+            size = max(0, f.stat().st_size - self.HEAD) // 4; g = self.grew.setdefault(f, [])
+            if size and (not g or size > g[-1][1]): g.append((now, size))
+
+    def finish(self, out, end):
+        """Writes the sound of the whole film, which ends at `end`. Returns the file, or None if the program was silent, and a function that turns the Mac's time into the film's."""
+        self.open = False; pieces, clock = [], []
+        for f, g in sorted(self.grew.items(), key=lambda x: x[1][0][0] if x[1] else 0):
+            rate = struct.unpack_from('<I', f.read_bytes()[:self.HEAD], 24)[0]; begun = 0
+            for now, size in g:
+                long = (size - begun) / rate; before, there = clock[-1] if clock else (now, now); quiet = not clock or now - before > max(self.PAUSE, 2 * long)
+                there += now - before if quiet else long; clock.append((now, there)); pieces.append((there - long, rate, f, begun, size)); begun = size
+        if not pieces: return None, lambda t: t
+        macs = [c[0] for c in clock]
+
+        def film(t):
+            i = bisect.bisect_right(macs, t)
+            if i in (0, len(clock)): m, f = clock[min(i, len(clock) - 1)]; return t + f - m
+            (m, f), (n, g) = clock[i - 1:i + 1]; return f + (g - f) * (t - m) / max(n - m, 1e-9)
+
+        return self.write(pieces, out, film(end)), film
+
+    def write(self, pieces, out, end):
+        """One WAV file that starts at the time self.first."""
+        rate = max(p[1] for p in pieces); self.first = pieces[0][0]; all_of_it = bytearray(4 * max(1, round((end - self.first) * rate))); bodies = {}
+        runs = []                                                                         # pieces that follow each other without a gap are copied as one, so no sample is lost to rounding
+        for at, r, f, a, b in pieces:
+            if runs and runs[-1][2] == f and runs[-1][4] == a and abs(runs[-1][0] + (a - runs[-1][3]) / r - at) < .001: runs[-1][4] = b
+            else: runs.append([at, r, f, a, b])
+        for at, r, f, a, b in runs:
+            body = bodies.setdefault(f, f.read_bytes()[self.HEAD:])[4 * a:4 * b]
+            if r != rate: both = array.array('I', body); body = array.array('I', (both[int(i * r / rate)] for i in range(int(len(both) * rate / r)))).tobytes()
+            to = 4 * round((at - self.first) * rate); body = body[:max(0, len(all_of_it) - to)]; all_of_it[to:to + len(body)] = body
+        if not any(all_of_it): return None
+        with wave.open(str(out), 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate); w.writeframes(bytes(all_of_it))
+        return out
+
+
+def video(files, times, t0, wall, steps, out, tmp, prefix='', sound=None):
+    """Real-time video from frame files; each step's title is laid under the span it covers. With a `Sound`, the film has what the program played, and follows its clock."""
+    heard, film = sound.finish(tmp / 'sound.wav', max(t0 + wall, times[files[-1]] + .1)) if sound else (None, lambda t: t)
+    times = {f: film(times[f]) for f in files}; steps = [s | {'at': film(t0 + s['at']) - film(t0)} for s in steps]; wall = film(t0 + wall) - film(t0); t0 = film(t0)
     first = times[files[0]]; ends = [times[f] for f in files[1:]] + [max(t0 + wall, times[files[-1]] + .1)]
     (tmp / 'frames.txt').write_text(''.join(f"file '{f}'\nduration {max(e - times[f], .001):.4f}\n" for f, e in zip(files, ends)) + f"file '{files[-1]}'\n")
     caps, last, chain = [], 'p', '[0:v]scale=640:480,setsar=1,fps=30,pad=640:524:0:0:0x0f1115[p]'
@@ -32,7 +84,11 @@ def video(files, times, t0, wall, steps, out, tmp, prefix=''):
         subprocess.run(['magick', '-size', '640x44', 'xc:#0f1115', '-font', FONT, '-pointsize', '17', '-fill', 'white', '-gravity', 'West', '-annotate', '+12+0', text, cap], check=True)
         end = at(steps[i + 1]) if i + 1 < len(steps) else 1e6
         caps += ['-i', cap]; chain += f";[{last}][{i + 1}:v]overlay=0:H-h:enable='gte(t,{at(s):.3f})*lt(t,{end:.3f})'[v{i}]"; last = f'v{i}'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', tmp / 'frames.txt', *caps, '-filter_complex', chain, '-map', f'[{last}]', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], check=True)
+    audio = []
+    if heard:
+        late = sound.first - first; n = 1 + len(steps); caps += ['-i', heard]                  # the program may play before its first picture, or after it
+        chain += f";[{n}:a]" + (f'adelay={late * 1000:.0f}:all=1' if late > 0 else f'atrim=start={-late:.4f},asetpts=PTS-STARTPTS') + ',aresample=48000[a]'; audio = ['-map', '[a]', '-c:a', 'aac', '-b:a', '160k']
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', tmp / 'frames.txt', *caps, '-filter_complex', chain, '-map', f'[{last}]', *audio, '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], check=True)
 
 
 def read_console(path, font):

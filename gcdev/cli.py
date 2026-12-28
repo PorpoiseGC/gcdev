@@ -161,7 +161,7 @@ def cmd_compare(a):
     for n in names:
         out = base / n; v = [out / l / 'video.mp4' for l in ('before', 'after')]; (out / 'compare.json').write_text(json.dumps({'flow': n, 'before': label(a.before), 'after': label(a.after)}))
         if all(x.exists() for x in v):
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', v[0], '-i', v[1], '-filter_complex', '[0:v]tpad=stop_mode=clone:stop_duration=60[a];[1:v]tpad=stop_mode=clone:stop_duration=60[b];[a][b]hstack=inputs=2', '-t', str(max(float(sh(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', x]).stdout) for x in v)), '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out / 'compare.mp4'], check=True)
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', v[0], '-i', v[1], '-filter_complex', '[0:v]tpad=stop_mode=clone:stop_duration=60[a];[1:v]tpad=stop_mode=clone:stop_duration=60[b];[a][b]hstack=inputs=2[v]', '-map', '[v]', '-map', '1:a?', '-c:a', 'copy', '-t', str(max(float(sh(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', x]).stdout) for x in v)), '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out / 'compare.mp4'], check=True)
             print(f"Side by side: {out / 'compare.mp4'}")
     return 0 if all(got[n, 'after']['pass'] for n in names) else 1
 

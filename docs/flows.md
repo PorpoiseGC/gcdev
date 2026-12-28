@@ -50,6 +50,14 @@ A whole run may take 90 seconds, so a loop in a flow cannot run for ever. Set `L
 
 The scene must be the same on every run: stop animations with an argument, and hide a clock with `ignore=[(x, y, width, height)]`. `tolerance` is the share of pixels that may differ, 0.0005 unless you set it. Pictures are compared only in the windowless Dolphin that made them; on a console and in `gcdev compare` the picture is taken but not judged. `made-with.txt` names the Dolphin build: after changing Dolphin, look at the pictures again.
 
+## Films
+
+`gcdev flow` leaves `video.mp4`: the picture, the sound of the program, and your steps as captions. Your Mac stays quiet meanwhile. `--no-video` leaves the film out.
+
+**The film plays at the speed of the console.** Dolphin may run slower on a busy Mac. The film goes by the sound, because the console plays an exact number of samples in a second. So picture and sound stay together. A program that never starts its sound has no such clock, and its film shows how fast it ran on your Mac.
+
+A film from a console or a rehearsal does not exist, only pictures. Music that the disc drive streams by itself is not in the film.
+
 ## Showing the work
 
-`gcdev compare FLOW BEFORE [AFTER]` plays flows on two commits; `now` is your uncommitted work. Name several flows with commas, or `all`. `gcdev report TITLE --note TEXT` then makes `.gcdev/report/index.html`: clips, before and after pictures, pictures waiting for approval, tests, the hardware checklist, and what was not checked. `report.md` beside it is the text for a pull request.
+`gcdev compare FLOW BEFORE [AFTER]` plays flows on two commits; `now` is your uncommitted work. The sound is that of the second one. Name several flows with commas, or `all`. `gcdev report TITLE --note TEXT` then makes `.gcdev/report/index.html`: clips, before and after pictures, pictures waiting for approval, tests, the hardware checklist, and what was not checked. `report.md` beside it is the text for a pull request.
