@@ -273,7 +273,7 @@ class Dolphin(Session):
         fs = self.frames()                                                                            # the newest frame is only written on exit
         if fs and 'gcdev_crash' not in self.elf.data and 'pc' not in (self.crash or {}): self.read_crash_screen(fs[-1])   # even without a signal: a crash must never count as a pass
         if fs and not self.shots: self.keep('final picture', lambda out: shutil.copy(fs[-1], out))
-        if fs and self.want_video: media.video(fs, self.seen, self.t0, wall, self.steps, self.dir / 'video.mp4', self.tmp)
+        if fs and self.want_video: media.video(fs, self.seen, self.t0, wall, self.steps, self.dir / 'video.mp4', self.tmp, {'before': 'Before   ', 'after': 'After   '}.get(self.label, ''))
         r = super().report(error, wall); shutil.rmtree(self.tmp, ignore_errors=True); return r
 
 

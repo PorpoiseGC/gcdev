@@ -1,5 +1,5 @@
 """gcdev: build, run, test, profile and record GameCube programs."""
-import argparse, json, os, shutil, subprocess, sys, time
+import argparse, json, os, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from . import doctor, hw, perf, session
@@ -93,9 +93,10 @@ def cmd_dev(a):
     """Rebuild and relaunch when a file is saved."""
     p = Project(); roots = [p.path(w) for w in p.c['watch']]
     def stamp(): return {str(f): f.stat().st_mtime_ns for r in roots if r.exists() for f in ([r] if r.is_file() else r.rglob('*')) if f.is_file() and '/build' not in str(f)}
-    old, proc = None, None; print('Watching. Ctrl-C stops.')
+    old, proc, shown = None, None, 0; end = time.time() + a.seconds if a.seconds else None; signal.signal(signal.SIGINT, signal.default_int_handler); signal.signal(signal.SIGTERM, signal.default_int_handler)   # background jobs start with Ctrl-C ignored
+    print('Watching. Ctrl-C stops.')
     try:
-        while True:
+        while not end or time.time() < end:
             new = stamp()
             if new != old:
                 old = new; t = time.time(); ok, _ = p.build(); print(f"\n[{time.strftime('%H:%M:%S')}] {'built' if ok else 'BUILD FAILED'} in {time.time() - t:.1f}s")
@@ -169,7 +170,7 @@ def main():
             c.add_argument('--arg', action='append', default=[], metavar='K=V', help='a setting the program reads with gc_arg'); c.add_argument('--set', action='append', default=[], metavar='K=V', help='a Dolphin [Core] setting'); c.add_argument('--jobs', type=int, default=6)
         return c
     c = cmd('build', cmd_build, 'compile'); c.add_argument('--release', action='store_true')
-    c = cmd('dev', cmd_dev, 'rebuild and relaunch on save', True); c.add_argument('--test', action='store_true', help='run the tests instead of the program')
+    c = cmd('dev', cmd_dev, 'rebuild and relaunch on save', True); c.add_argument('--test', action='store_true', help='run the tests instead of the program'); c.add_argument('--for', dest='seconds', type=float, help='stop by itself after this many seconds')
     c = cmd('test', cmd_test, 'run every test in parallel', True); c.add_argument('names', nargs='*'); c.set_defaults(no_video=True)
     c = cmd('flow', cmd_flow, 'run scripted scenarios and record them', True); c.add_argument('names', nargs='*'); c.add_argument('--no-video', action='store_true')
     c = cmd('perf', cmd_perf, 'profile, and check the budget', True); c.add_argument('scene', nargs='?'); c.add_argument('--frames', type=int, default=240); c.add_argument('--warmup', type=int, default=30); c.add_argument('--hz', type=int, default=1009); c.add_argument('--flow', help='drive the program with this flow meanwhile'); c.add_argument('--save', action='store_true', help='keep as the baseline'); c.set_defaults(no_video=True)
@@ -177,6 +178,6 @@ def main():
     c = cmd('hw', cmd_hw, 'console: set ADDRESS, send [FILE], check'); c.add_argument('what', choices=('set', 'send', 'check')); c.add_argument('value', nargs='?')
     c = cmd('decode', cmd_decode, 'turn crash addresses into source lines'); c.add_argument('address', nargs='+'); c.add_argument('--elf')
     cmd('doctor', cmd_doctor, 'check the tools'); c = cmd('setup-dolphin', cmd_setup, 'build the windowless Dolphin once'); c.add_argument('source'); c.add_argument('--build-dir')
-    cmd('stop', cmd_stop, 'remove the build containers'); a = A.parse_args()
+    cmd('stop', cmd_stop, 'remove the build containers'); a = A.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     if getattr(a, 'rehearse', False): a.console = True
     sys.exit(a.fn(a))

@@ -21,14 +21,14 @@ def yuyv_png(data, w, h, path):
     png(path, w, h, bytes(out))
 
 
-def video(files, times, t0, wall, steps, out, tmp):
+def video(files, times, t0, wall, steps, out, tmp, prefix=''):
     """Real-time video from frame files; each step's title is laid under the span it covers."""
     first = times[files[0]]; ends = [times[f] for f in files[1:]] + [max(t0 + wall, times[files[-1]] + .1)]
     (tmp / 'frames.txt').write_text(''.join(f"file '{f}'\nduration {max(e - times[f], .001):.4f}\n" for f, e in zip(files, ends)) + f"file '{files[-1]}'\n")
     caps, last, chain = [], 'p', '[0:v]scale=640:480,setsar=1,fps=30,pad=640:524:0:0:0x0f1115[p]'
     at = lambda s: max(0, t0 + s['at'] - first)
     for i, s in enumerate(steps):
-        cap = tmp / f'cap{i}.png'; text = f"{s['n']}. {s['title']}".replace('\\', '\\\\').replace('%', '%%')
+        cap = tmp / f'cap{i}.png'; text = f"{prefix}{s['n']}. {s['title']}".replace('\\', '\\\\').replace('%', '%%')
         subprocess.run(['magick', '-size', '640x44', 'xc:#0f1115', '-font', FONT, '-pointsize', '17', '-fill', 'white', '-gravity', 'West', '-annotate', '+12+0', text, cap], check=True)
         end = at(steps[i + 1]) if i + 1 < len(steps) else 1e6
         caps += ['-i', cap]; chain += f";[{last}][{i + 1}:v]overlay=0:H-h:enable='gte(t,{at(s):.3f})*lt(t,{end:.3f})'[v{i}]"; last = f'v{i}'
