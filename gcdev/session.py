@@ -200,7 +200,7 @@ class Dolphin(Session):
         (P / 'Config/GFX.ini').write_text(ini({'Settings': {'DumpFramesAsImages': 'True'}, 'GameSpecific': {'PerfQueriesEnable': 'True'}, 'Hacks': {'SkipDuplicateXFBs': 'False', 'EFBAccessEnable': 'True', 'XFBToTextureEnable': 'False', 'ImmediateXFBEnable': 'False'}}))
         (P / 'Config/Logger.ini').write_text(ini({'Logs': dict.fromkeys(('OSREPORT', 'BOOT', 'MASTER', 'POWERPC', 'VIDEO'), 'True'), 'Options': {'Verbosity': 3, 'WriteToConsole': 'True', 'WriteToFile': 'False'}}))
         axes = ''.join(f'{s}/{d} = `Axis {a}`\n' for s, n in (('Main Stick', 'MAIN'), ('C-Stick', 'C')) for d, a in (('Up', n + ' Y +'), ('Down', n + ' Y -'), ('Left', n + ' X -'), ('Right', n + ' X +')))
-        (P / 'Config/GCPadNew.ini').write_text('[GCPad1]\nDevice = Pipe/0/pad\n' + ''.join(f'{v} = `Button {k}`\n' for k, v in PIPES.items()) + axes)
+        (P / 'Config/GCPadNew.ini').write_text('[GCPad1]\nDevice = Pipe/0/pad\n' + ''.join(f'{v} = `Button {k}`\n' for k, v in PIPES.items()) + axes + 'Triggers/L-Analog = `Axis L +`\nTriggers/R-Analog = `Axis R +`\n')
         self.guard = self.elf.data.get('reload_timer', (None,))[0]                                     # libogc and libogc2 count down here once their crash screen is up
         con = self.elf.data.get('curr_con', (None,))[0]                                                # the countdown only runs if the program asked for one, but a text console opening is just as good when only the crash handler can open one
         self.con = con if con and self.elf.callers('CON_Init') | self.elf.callers('CON_InitEx') <= {'c_default_exceptionhandler', 'CON_InitEx', 'CON_Init'} else None
@@ -257,6 +257,7 @@ class Dolphin(Session):
             if (self.buttons ^ self.sent) & b: self.send(('PRESS ' if self.buttons & b else 'RELEASE ') + n)
         self.sent = self.buttons
     def stick(self, x, y, which='MAIN'): self.send(f'SET {which} {(x + 1) / 2} {(y + 1) / 2}')
+    def trigger(self, which, amount): self.pad_wait(); self.send(f'SET {which} {amount}')
 
     def frames(self):
         """Frame files in time order. Dolphin writes one only when the picture changes, so time comes from the file."""
@@ -348,6 +349,8 @@ class Console(Session):
     def alive(self): return self.conn is not None and not self.ended
     def send_buttons(self): self.tell(f'held {self.buttons:x}')
     def stick(self, x, y, which='MAIN'): self.tell(('stick' if which == 'MAIN' else 'cstick') + f' {round(x * 100)} {round(y * 100)}')
+    pulled = {'L': 0, 'R': 0}
+    def trigger(self, which, amount): self.pad_wait(); self.pulled = self.pulled | {which: round(amount * 255)}; self.tell(f"triggers {self.pulled['L']} {self.pulled['R']}")
     def shot(self, name, force=False):
         if force and self.crash:                                                                      # the runtime sends one by itself after a crash
             end = time.time() + 5

@@ -19,6 +19,7 @@ def flow(gc):
 | `step(title)` | starts a captioned step |
 | `press(b)`, `hold(b)`, `release(b)` | `A B X Y Z START L R D_UP D_DOWN D_LEFT D_RIGHT` |
 | `stick(x, y)` | -1 to 1; `which='C'` for the C-stick |
+| `trigger('L', amount)` | how far an analog trigger is pulled, 0 to 1. It does not click: a real trigger also presses the `L` or `R` button at the very end, so `hold('L')` too if that matters |
 | `wait_mark(name)` | until the program calls `gc_mark(name)` |
 | `wait_log(regex)` | until the program prints it; returns the match |
 | `wait_value(name, value or test, type)` | until a variable has the value. Types: `u32`, `s32`, `f32` |

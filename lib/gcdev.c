@@ -44,10 +44,10 @@ static ssize_t net_out(struct _reent *r, void *fd, const char *p, size_t n) { if
 static const devoptab_t dev_net = { .name = "stdnet", .write_r = net_out };
 
 /* ---- controller input from the Mac, merged with the real pad on port 1 ---- */
-static volatile u16 fake_held; static volatile s8 fake_x, fake_y, fake_cx, fake_cy; static u16 now_held, prev_held;
+static volatile u16 fake_held; static volatile s8 fake_x, fake_y, fake_cx, fake_cy; static volatile u8 fake_l, fake_r; static u16 now_held, prev_held;
 static u16 held_queue[64]; static volatile u32 held_in, held_out;                                /* one change per read, so a press and release that arrive together are both seen */
 u32 __real_PAD_ScanPads(void); u16 __real_PAD_ButtonsHeld(int); u16 __real_PAD_ButtonsDown(int); u16 __real_PAD_ButtonsUp(int);
-s8 __real_PAD_StickX(int); s8 __real_PAD_StickY(int); s8 __real_PAD_SubStickX(int); s8 __real_PAD_SubStickY(int);
+s8 __real_PAD_StickX(int); s8 __real_PAD_StickY(int); s8 __real_PAD_SubStickX(int); s8 __real_PAD_SubStickY(int); u8 __real_PAD_TriggerL(int); u8 __real_PAD_TriggerR(int);
 u32 __wrap_PAD_ScanPads(void) {
 	static u8 told; u32 r = __real_PAD_ScanPads(); if (!told && ((r & 1) || sock >= 0)) { told = 1; printf("@gc pad\n"); }   /* detection takes some frames, and presses before it are lost */
 	if (held_out != held_in) { fake_held = held_queue[held_out % 64]; held_out++; }
@@ -59,6 +59,8 @@ s8 __wrap_PAD_StickX(int c)    { return !c && fake_x  ? fake_x  : __real_PAD_Sti
 s8 __wrap_PAD_StickY(int c)    { return !c && fake_y  ? fake_y  : __real_PAD_StickY(c); }
 s8 __wrap_PAD_SubStickX(int c) { return !c && fake_cx ? fake_cx : __real_PAD_SubStickX(c); }
 s8 __wrap_PAD_SubStickY(int c) { return !c && fake_cy ? fake_cy : __real_PAD_SubStickY(c); }
+u8 __wrap_PAD_TriggerL(int c)  { return !c && fake_l  ? fake_l  : __real_PAD_TriggerL(c); }
+u8 __wrap_PAD_TriggerR(int c)  { return !c && fake_r  ? fake_r  : __real_PAD_TriggerR(c); }
 
 vu32 gcdev_pc;                                                                                  /* where the last timer interrupt found the program, for telling a hang from a slow step */
 
@@ -76,6 +78,7 @@ static void command(char *s) {
 	if (sscanf(s, "held %x", &a) == 1) { held_queue[held_in % 64] = a; held_in++; }
 	else if (sscanf(s, "stick %d %d", &x, &y) == 2) { fake_x = x; fake_y = y; }
 	else if (sscanf(s, "cstick %d %d", &x, &y) == 2) { fake_cx = x; fake_cy = y; }
+	else if (sscanf(s, "triggers %d %d", &x, &y) == 2) { fake_l = x; fake_r = y; }
 	else if (sscanf(s, "watch %x", &a) == 1) { if (watching < 16) watch[watching++] = a & ~3; }
 	else if (sscanf(s, "poke %x %x", &a, &v) == 2) *(vu32 *)(a & ~3) = v;
 	else if (!strcmp(s, "shot")) send_shot();

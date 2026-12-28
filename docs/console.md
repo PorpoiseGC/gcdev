@@ -66,7 +66,7 @@ The Mac sends the program with the wiiload protocol, version 5, and writes `host
 
 | To the program | |
 |---|---|
-| `held BITS`, `stick X Y`, `cstick X Y` | controller, added to the real one |
+| `held BITS`, `stick X Y`, `cstick X Y`, `triggers L R` | controller, added to the real one |
 | `watch ADDRESS`, `shot`, `where`, `quit` | |
 
 There is no password. Anyone on the network who can reach Swiss can start programs on the console, which is how Swiss works; keep it on a network you trust.

@@ -8,7 +8,7 @@
 #include "gcdev.h"
 
 static GXRModeObj *rm; static void *xfb; static volatile u32 sink;
-volatile u32 presses, held_now; volatile s32 stick_x; volatile f32 ratio = 1.5f;
+volatile u32 presses, held_now; volatile s32 stick_x, trigger_l, trigger_r; volatile f32 ratio = 1.5f;
 
 static void video(void) {
 	VIDEO_Init(); PAD_Init(); rm = VIDEO_GetPreferredMode(NULL); xfb = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rm));
@@ -51,7 +51,7 @@ static void files(void) {
 static void controls(void) {
 	gc_mark("ready");
 	for (u32 n = 0;; n++) {
-		PAD_ScanPads(); presses += !!(PAD_ButtonsDown(0) & PAD_BUTTON_A); held_now = PAD_ButtonsHeld(0); stick_x = PAD_StickX(0);
+		PAD_ScanPads(); presses += !!(PAD_ButtonsDown(0) & PAD_BUTTON_A); held_now = PAD_ButtonsHeld(0); stick_x = PAD_StickX(0); trigger_l = PAD_TriggerL(0); trigger_r = PAD_TriggerR(0);
 		layer(presses * 60, 90, 160); GX_CopyDisp(xfb, GX_TRUE); GX_DrawDone(); VIDEO_WaitVSync();
 	}
 }
