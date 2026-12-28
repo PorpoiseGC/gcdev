@@ -32,9 +32,10 @@ static int sock = -1; static mutex_t tx = LWP_MUTEX_NULL; static volatile int wa
 /* The library's read and write share one reply mailbox and one error slot per connection, so every call on the socket happens under `tx`, and reads never block. */
 static int temporary(int r) { return r == -EWOULDBLOCK || r == -EAGAIN || r == -ENOMEM || r == -ENOBUFS; }
 static int send_all(const void *p, int n) {
-	const char *c = p; LWP_MutexLock(tx);
+	const char *c = p; int tries = 0; LWP_MutexLock(tx);
 	while (n > 0 && sock >= 0) { int r = net_send(sock, c, n > 1460 ? 1460 : n, 0);                       /* one segment goes out whole or not at all, so it is safe to try again */
-		if (temporary(r)) { usleep(1000); continue; }
+		if (temporary(r) && tries++ < 2000) { usleep(1000); continue; }                          /* an out-of-memory error can stick to the connection for good */
+		tries = 0;
 		if (r <= 0) { SYS_Report("gcdev: sending failed, %d\n", r); sock = -1; break; }
 		 c += r; n -= r; }
 	LWP_MutexUnlock(tx); return n == 0;
@@ -82,10 +83,11 @@ static void command(char *s) {
 	else if (!strcmp(s, "quit")) want_quit = 1;
 }
 static void *rx_thread(void *arg) {
-	static char line[128], in[256]; int n = 0;
+	static char line[128], in[256]; int n = 0, tries = 0;
 	while (sock >= 0) {
 		LWP_MutexLock(tx); int r = net_recv(sock, in, sizeof in, MSG_DONTWAIT); LWP_MutexUnlock(tx);
-		if (temporary(r)) { usleep(2000); continue; }
+		if (r == -EWOULDBLOCK || (temporary(r) && tries++ < 1000)) { usleep(2000); continue; }
+		tries = 0;
 		if (r <= 0) { SYS_Report("gcdev: the Mac hung up, %d\n", r); break; }
 		for (int i = 0; i < r; i++) if (in[i] == '\n') { line[n] = 0; n = 0; command(line); } else if (n < 127) line[n++] = in[i];
 	}
