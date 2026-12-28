@@ -96,6 +96,6 @@ A report that it worked on your console helps as much as code. [CONTRIBUTING.md]
 
 ## Licence
 
-[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), as you like. The changes to Dolphin in `patches/dolphin` have [Dolphin's own licence](patches/dolphin/README.md), GPL-2.0-or-later. Programs that you make with gcdev are yours.
+[MIT](LICENSE). The changes to Dolphin in `patches/dolphin` have [Dolphin's own licence](patches/dolphin/README.md), GPL-2.0-or-later. Programs that you make with gcdev are yours.
 
 Not connected with Nintendo.

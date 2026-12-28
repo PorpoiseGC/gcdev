@@ -4,4 +4,4 @@
 
 This is not official Dolphin. If something goes wrong with it, tell us and not the Dolphin team.
 
-**Licence:** these files are changes to Dolphin, so they have Dolphin's licence, GPL-2.0-or-later. The rest of gcdev is MIT or Apache-2.0.
+**Licence:** these files are changes to Dolphin, so they have Dolphin's licence, GPL-2.0-or-later. The rest of gcdev is MIT.
