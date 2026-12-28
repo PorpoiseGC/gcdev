@@ -117,7 +117,7 @@ void gc_mark(const char *name) { printf("@gc mark %s\n", name); }
 #define DEPTH 10
 typedef struct { u32 t; char type; u8 id; u16 pad; u32 v; } ev_t;
 static ev_t *ev; static vu32 nev; static u32 (*stk)[DEPTH]; static vu32 nstk;
-static const char *names[256]; static u8 nnames = 1; static int left, lost, hz; static u32 draws, verts, lists; static syswd_t sampler;
+static const char *names[256]; static u8 nnames = 1; static int left, lost, hz; static u32 draws, verts, lists, list_bytes; static syswd_t sampler;
 
 u8 gc_zone_id(const char *n) {
 	for (int i = 1; i < nnames; i++) if (names[i] == n || !strcmp(names[i], n)) return i;
@@ -135,7 +135,7 @@ void gc_gpu(const char *pass) { u8 id = gc_zone_id(pass); push('S', id, 0); if (
 
 void __real_GX_Begin(u8, u8, u16); void __real_GX_CallDispList(const void *, u32);
 void __wrap_GX_Begin(u8 p, u8 f, u16 n) { draws++; verts += n; __real_GX_Begin(p, f, n); }
-void __wrap_GX_CallDispList(const void *l, u32 n) { lists++; __real_GX_CallDispList(l, n); }
+void __wrap_GX_CallDispList(const void *l, u32 n) { lists++; list_bytes += n; __real_GX_CallDispList(l, n); }
 
 /* Every timer interrupt notes where the program was and who called it */
 #define RAM(a) ((a) >= 0x80003000 && (a) < 0x81800000 && !((a) & 3))
@@ -158,7 +158,7 @@ static void dump(void) {
 	printf("@gc perf begin %u %u %d\n", (unsigned)TB_TIMER_CLOCK, (unsigned)nev, lost);
 	for (int i = 1; i < nnames; i++) printf("@gc name %d %s\n", i, names[i]);
 	for (u32 i = 0; i < nev; ) { n = sprintf(b, "@gc e "); for (int k = 0; k < 8 && i < nev; k++, i++) n += sprintf(b + n, "%x%c%x,%x ", (unsigned)ev[i].t, ev[i].type, ev[i].id, (unsigned)ev[i].v); b[n++] = '\n'; b[n] = 0; fputs(b, stdout); }
-	for (u32 i = 0; i < nstk; i++) { n = sprintf(b, "@gc s"); for (int k = 0; k < DEPTH && stk[i][k]; k++) { b[n++] = ' '; for (int q = 28; q >= 0; q -= 4) b[n++] = hex[(stk[i][k] >> q) & 15]; } b[n++] = '\n'; b[n] = 0; fputs(b, stdout); }
+	for (u32 i = 0; i < nstk; i++) { n = sprintf(b, "@gc s"); for (int k = 0; k < DEPTH && (k < 2 || stk[i][k]); k++) { b[n++] = ' '; for (int q = 28; q >= 0; q -= 4) b[n++] = hex[(stk[i][k] >> q) & 15]; } b[n++] = '\n'; b[n] = 0; fputs(b, stdout); }
 	printf("@gc perf end\n"); fflush(stdout);
 }
 static int warm; static u8 ready;
@@ -170,11 +170,11 @@ void gc_frame(void) {
 		ev = malloc(EVENTS * sizeof *ev); stk = malloc(STACKS * sizeof *stk); if (!ev || !stk) { printf("@gc perf nomem\n"); left = 0; return; }
 		GX_SetDrawSyncCallback(on_token); GX_SetGPMetric(GX_PERF0_XF_WAIT_OUT, GX_PERF1_CLOCKS); GX_ClearGPMetric(); GX_ClearPixMetric();
 		if (hz) { struct timespec ts = { 0, 1000000000 / hz }; SYS_CreateAlarm(&sampler); SYS_SetPeriodicAlarm(sampler, &ts, &ts, tick, NULL); }
-		capturing = 1; push('F', 0, 0); draws = verts = lists = 0; return;
+		capturing = 1; push('F', 0, 0); draws = verts = lists = list_bytes = 0; return;
 	}
 	u32 a, b, ti, to, bi, bo, ci, cc; GX_ReadGPMetric(&a, &b); GX_ReadPixMetric(&ti, &to, &bi, &bo, &ci, &cc); GX_ClearGPMetric(); GX_ClearPixMetric();
-	gc_count("draws", draws); gc_count("vertices", verts); gc_count("display_lists", lists); gc_count("pixels", ci); gc_count("copy_clocks", cc); gc_count("gp_clocks", b); gc_count("gp_xf_wait_out", a);
-	draws = verts = lists = 0; push('F', 0, 0);
+	gc_count("draws", draws); gc_count("vertices", verts); gc_count("display_lists", lists); gc_count("display_list_bytes", list_bytes); gc_count("pixels", ci); gc_count("copy_clocks", cc); gc_count("gp_clocks", b); gc_count("gp_xf_wait_out", a);
+	draws = verts = lists = list_bytes = 0; push('F', 0, 0);
 	if (--left == 0) { usleep(20000); capturing = 0; if (hz) SYS_CancelAlarm(sampler); dump(); }
 }
 

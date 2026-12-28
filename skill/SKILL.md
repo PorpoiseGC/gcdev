@@ -30,7 +30,8 @@ Nothing opens a window, so run it as often as you like. Work in the folder with 
 |---|---|
 | Where did it crash? | The report names the function, line and callers. Without line info, build with `-g` |
 | Where does it hang? | The timeout message names the line |
-| What is this variable? | Add it to `WATCH`, then `gc.value('name', 'f32')` |
+| What is this variable? | Add it to `WATCH`, then `gc.value('name', 'f32')`. Fields work as in C: `app.camera.yaw`. Never use raw offsets |
+| How many triangles does this draw? | Count them in the program with `gc_count("triangles", n)`: `vertices` does not see into display lists |
 | What did it print? | `console.log`; `printf` works once `gc_init()` has run |
 | A crash photo from a TV | `gcdev decode SRR0 LR ...` with the matching ELF |
 

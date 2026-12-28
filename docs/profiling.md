@@ -25,6 +25,16 @@ vertices = 40000
 
 In Dolphin only the counts are judged, and the times are listed as "needs a console". On the console everything is judged that can be measured there.
 
+## Models in display lists
+
+`vertices` counts what `GX_Begin` announces. A display list goes to the graphics chip without passing through it, so a scene made of display lists seems to have almost no vertices. `display_list_bytes` shows how much list data was sent. To budget the model itself, let the program add up what it draws and report it once a frame:
+
+```c
+gc_count("triangles", triangles);     /* then `triangles = 40000` under [budget.boss] */
+```
+
+Budget it for every view a person can reach, not only the first one. `console-explorer` looked fine at 19,500 triangles until someone zoomed in: that view needed 136,000, and no budget covered it. A small program on your own computer that walks round the scene and counts, such as `make count` there, finds the worst view. Count corners too, because the chip transforms and lights corners, not triangles.
+
 ## Reading the numbers
 
 - **GPU passes that finish together share one line**, such as "cube + copy". The graphics chip reports them with a single interrupt, so they cannot be told apart.

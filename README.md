@@ -1,6 +1,17 @@
-# gcdev
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/gcdev-dark.svg">
+  <img src="docs/pictures/gcdev-light.svg" height="72" alt="gcdev">
+</picture>
 
-A fast development loop for GameCube homebrew: build in under a second, run without a window, drive the controller from a script, read the logs, get crashes as source lines, profile, and do the same on a real console over the network.
+# Know that it works before you carry it to the TV
+
+gcdev builds your GameCube program, plays it from a script, and shows what happened. It is for people who write in C.
+
+![Two cubes turn side by side, one from before a change and one from after it. The front of the second is pinker](docs/pictures/compare.webp)
+
+*`gcdev compare` plays the same script on two versions.*
+
+**An early preview.** It has run in Dolphin, and not yet on a real console. If you would like to write in Rust, look at [Porpoise](https://gamecube.guide/porpoise/), which uses gcdev underneath. The docs are also [on gamecube.guide](https://gamecube.guide/gcdev/).
 
 ```sh
 gcdev new my-game            # a project that passes its tests on the first run
@@ -19,15 +30,46 @@ Every run leaves `report.md`, `result.json`, `console.log`, pictures and a video
 
 ## Set up
 
-Needs a Mac with Docker, `brew install ffmpeg imagemagick`, Python 3.12 or later, and a Dolphin source folder.
+You need a Mac with [Docker](https://www.docker.com/products/docker-desktop/), Python 3.12 or later, and a few tools:
 
-1. Put `bin/gcdev` on your path: `ln -s "$PWD/bin/gcdev" /opt/homebrew/bin/gcdev`
-2. Build the windowless Dolphin once, about 3 minutes: `gcdev setup-dolphin PATH-TO-DOLPHIN-SOURCE`. SD card tests need a Dolphin that emulates SD cards on a GameCube; the stock one does not. It builds a private copy with the fixes from `patches/dolphin` and leaves your source folder alone. **`gcdev doctor` should show `3d76e32+5`.** With no `+5`, build it again: older ones can crash or freeze on the network link.
-3. Check: `gcdev doctor`, then `cd examples/selftest && gcdev sd sd.img && gcdev test`
+```sh
+brew install ffmpeg imagemagick cmake ninja pkg-config
+```
 
-Then make [your first program](docs/first-program.md), or look at [what is in the box](docs/features.md). When something goes wrong there are [tests](docs/testing.md) and [crashes](docs/crashes.md), and the [reference](docs/api/README.md) has every command and function.
+1. Get gcdev, and put it on your path:
 
-See [projects](docs/projects.md) to add it to a program, [flows](docs/flows.md) to write tests, [profiling](docs/profiling.md), [the console](docs/console.md), and [releases](docs/releases.md). Agents should read [the skill](skill/SKILL.md).
+   ```sh
+   git clone https://github.com/PorpoiseGC/gcdev
+   ```
+   ```sh
+   ln -s "$PWD/gcdev/bin/gcdev" /opt/homebrew/bin/gcdev
+   ```
+2. Build its Dolphin once. This downloads the source of the right version and takes a few minutes. It is a copy for gcdev alone, without windows, and your own Dolphin stays as it is:
+
+   ```sh
+   gcdev setup-dolphin
+   ```
+3. Check that everything is there:
+
+   ```sh
+   gcdev doctor
+   ```
+
+Now make [your first program](docs/first-program.md). To add gcdev to a program that you already have, see [projects](docs/projects.md).
+
+Why a Dolphin of its own? The usual one cannot pretend that a GameCube has an SD card. This one can, and it has [five fixes](patches/dolphin) that programs with cards and networks need.
+
+## More to read
+
+| | |
+|---|---|
+| [Everything it does](docs/features.md) | the whole list |
+| [Tests](docs/testing.md) and [flows](docs/flows.md) | how to write them |
+| [Crashes](docs/crashes.md) | from an address to a line of your code |
+| [Profiling](docs/profiling.md) | what a picture costs |
+| [The console](docs/console.md) | the same tests on the real thing |
+| [Releases](docs/releases.md) | the files that people download |
+| [Reference](docs/api/README.md) | every command and call |
 
 ## What to trust
 
@@ -43,3 +85,17 @@ Dolphin does not model graphics or cache timing, so gcdev never judges a time bu
 ## What is verified
 
 Checked in Dolphin 3d76e32 on 27 December 2026: everything above, including the console link, with Dolphin's network adapter standing in for the console (`--rehearse`), and the first console session with the real gekkoboot and Swiss (`gcdev hw rehearse`). **gcdev has not run anything on a real console yet.** [The console page](docs/console.md) has the first-run checklist.
+
+## How this was made
+
+Claude wrote most of the code and text, directed and checked by Luke Towers. "What is verified" above says what was tested, and on what. Please check it as you would check anything else.
+
+## Taking part
+
+A report that it worked on your console helps as much as code. [CONTRIBUTING.md](https://github.com/PorpoiseGC/.github/blob/main/CONTRIBUTING.md) says how. Coding agents should read [the skill](skill/SKILL.md) first.
+
+## Licence
+
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), as you like. The changes to Dolphin in `patches/dolphin` have [Dolphin's own licence](patches/dolphin/README.md), GPL-2.0-or-later. Programs that you make with gcdev are yours.
+
+Not connected with Nintendo.

@@ -3,16 +3,18 @@
 A flow is a Python file in `flows/` that plays the program like a person would and checks what happens. The same file runs in Dolphin and on the console.
 
 ```python
-WATCH = ['yaw', 'paused']                 # global or static variables to follow
+WATCH = ['yaw', 'app.menu.row']           # global or static variables to follow, or fields of them
 ARGS = {'scene': 'menu'}                  # optional settings for the program
 SD = 'card.img'                           # optional
 
 def flow(gc):
-    gc.step('A pauses the game')          # becomes the caption in the video
+    gc.step('Down moves to the next row')  # becomes the caption in the video
     gc.wait_mark('ready')
-    gc.press('A'); gc.wait_value('paused', 1)
-    gc.shot('paused')
+    gc.press('D_DOWN'); gc.wait_value('app.menu.row', 1)
+    gc.shot('second row')
 ```
+
+A watched variable must be global or static, and 32 bits wide. Fields are written as in C, `app.camera.yaw` or `player[1].x`, and are looked up in the debug information of the build, so they stay right when the struct changes. `player+8` also works, but breaks without a word when a field is added.
 
 | Call | Does |
 |---|---|
@@ -32,7 +34,7 @@ def flow(gc):
 
 **Wait for what you need, not for a time.** Speed varies between machines, and a flow that sleeps will fail one day. End each step by checking a value or text: a picture alone proves nothing until someone looks at it.
 
-Variables must be 32 bits wide, and the compiler must keep them in memory. If gcdev cannot find one, add `volatile`. Use `player+8` for a field.
+The compiler must keep a watched variable in memory. If gcdev cannot find one, add `volatile`.
 
 A flow fails on a crash, even if every check before it passed. When a wait times out in a program built with the runtime, the message says whether the program was idle or stuck in a loop, and on which line.
 
@@ -42,7 +44,7 @@ A whole run may take 90 seconds, so a loop in a flow cannot run for ever. Set `L
 
 `gc.match('menu')` compares the screen with `flows/approved/FLOW/menu.png`. It keeps trying for 4 seconds, so an animation may finish first. Every difference in a flow is collected before it fails.
 
-1. The first run fails, because nothing is approved yet. Open the pictures in `.gcdev/runs/FLOW`.
+1. The first run fails, because nothing is approved yet. It takes the picture once the screen has stopped changing, and says so if it never does. Open the pictures in `.gcdev/runs/FLOW`.
 2. If they are right, run `gcdev approve` or `gcdev approve FLOW`, and commit the pictures.
 3. After a change, `gcdev report` shows approved, now and difference next to each other. Approve again only if the change is meant.
 

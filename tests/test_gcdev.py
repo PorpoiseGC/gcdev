@@ -24,6 +24,12 @@ class Profile(unittest.TestCase):
         text = '@gc perf begin 1000 2 0\n@gc name 1 logic\n@gc e fffffff0B1,0 10E1,0\n@gc perf end\n'; d = perf.parse(text)
         self.assertEqual([e[0] for e in d['events']], [0, 32]); self.assertEqual(d['names'], {1: 'logic'})
 
+    def test_sample_without_a_caller(self):
+        class Names:
+            def function(self, a): return {0x80003100: 'draw', 0x8000320c: 'main'}.get(a)
+        text = '@gc perf begin 1000 0 0\n@gc s 80003100\n@gc s 80003100 00000000 80003210\n@gc perf end\n'; s, _, _, folded, _ = perf.analyse(perf.parse(text), Names(), False)
+        self.assertEqual(s['samples'], 2); self.assertEqual(folded, {'draw': 1, 'main;draw': 1})
+
     def test_nothing_recorded(self): self.assertIsNone(perf.parse('hello'))
 
     def test_budget_ignores_times_from_dolphin(self):

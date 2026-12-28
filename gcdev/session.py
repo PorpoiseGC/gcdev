@@ -28,7 +28,7 @@ class Session:
         self.approved, self.pictures_checked = None, []
         self.steps, self.shots, self.values, self.checks, self.crash, self.text, self.pos = [], [], {}, [], None, '', 0
         self.watched = {}; self.names = {}
-        for w in watch: self.track(w)
+        for w, at in project.addresses(self.elf, watch).items(): self.watched[w] = at; self.names[at] = w
         self.t0 = time.time()
 
     # ---- what a flow uses ----
@@ -117,7 +117,13 @@ class Session:
         if self.backend != 'headless' or not self.approved:
             self.shot(name); self.pictures_checked.append({'name': name, 'status': 'skipped', 'why': 'approved pictures are only comparable in the windowless Dolphin that made them'}); return
         want = self.approved / (slug(name) + '.png'); r = {'name': name, 'approved': str(want)}; end = time.time() + timeout
-        if not want.exists(): self.wait(.5); self.shot(name); self.pictures_checked.append(r | {'status': 'new', 'file': self.shots[-1]['file']}); return
+        if not want.exists():                                                                          # a picture of something still moving would become the right answer, so wait until two in a row are the same
+            before = self.dir / 'before.png'; before.unlink(missing_ok=True)
+            while True:
+                self.wait(.4); self.shot(name); f = self.dir / self.shots[-1]['file']; diff = f.with_suffix('.diff.png'); still = before.exists() and media.difference(before, f, diff, ignore) == 0; diff.unlink(missing_ok=True)
+                if still or time.time() > end: break
+                f.replace(before); self.shots.pop()
+            before.unlink(missing_ok=True); self.pictures_checked.append(r | {'status': 'new' if still else 'moving', 'seconds': timeout, 'file': f.name}); return
         while True:
             self.shot(name); s = self.shots[-1]; f = self.dir / s['file']; diff = f.with_suffix('.diff.png'); share = media.difference(want, f, diff, ignore)
             if share <= tolerance or time.time() > end: break
@@ -130,7 +136,6 @@ class Session:
         return media.colors(self.dir / self.shots[-1]['file'])
 
     # ---- shared plumbing ----
-    def track(self, name): a = self.elf.address(name); self.watched[name] = a; self.names[a] = name
     def line(self, l):
         """Runtime messages that every backend shares."""
         p = l[4:].split(' ') if l.startswith('@gc ') else None
@@ -159,8 +164,8 @@ class Session:
                 except Exception: pass
             wall = time.time() - self.t0; self.stop(); self.pump()
         if self.crash and not error and not self.expected_crash: error = 'the program crashed'
-        odd = [x for x in self.pictures_checked if x['status'] in ('new', 'changed')]
-        if odd and not error: error = '; '.join(f"{x['name']}: " + ('no approved picture yet' if x['status'] == 'new' else f"{x['share']:.2%} of the picture changed") for x in odd) + '. Look at them, then `gcdev approve` if they are right'
+        odd = [x for x in self.pictures_checked if x['status'] in ('new', 'changed', 'moving')]
+        if odd and not error: error = '; '.join(f"{x['name']}: " + {'new': 'no approved picture yet', 'moving': f'the screen was still changing after {x.get('seconds')} seconds, so there is nothing to approve. Stop the movement, or name the part that moves in `ignore`'}.get(x['status'], f"{x.get('share', 0):.2%} of the picture changed") for x in odd) + '. Look at them, then `gcdev approve` if they are right'
         return self.report(error, wall)
 
     def explain_crash(self):

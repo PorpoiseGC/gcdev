@@ -1,0 +1,19 @@
+# The tests that need no emulator, and every C program that belongs to gcdev. Flows need Dolphin on a Mac: run `gcdev test` in examples/selftest before you push.
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tool:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover tests
+      - run: python3 tools/api_docs.py --check
+  programs:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/extremscorner/libogc2@sha256:c11c7cee5e18b4a4a9b4c791f7acda78400ee5dcd55cb7c37faefde6bad14acb
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo /opt/devkitpro/devkitPPC/bin:/opt/devkitpro/tools/bin | tr ':' '\n' >> "$GITHUB_PATH"
+      - run: for program in examples/cube examples/selftest limits; do make -C $program GCDEV=1; done

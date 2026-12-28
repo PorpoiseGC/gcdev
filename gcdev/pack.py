@@ -1,5 +1,5 @@
 """The files people download: a disc image, a memory card file, an SD card zip and a banner."""
-import struct, subprocess, zipfile
+import struct, subprocess, zipfile, zlib
 from .project import HOME, sh
 
 REGIONS = {'NTSC-J': (0, 'J'), 'NTSC-U': (1, 'E'), 'PAL': (2, 'P')}
@@ -17,8 +17,9 @@ def rgb5a3(png, w, h):
 
 
 def make_picture(to, title, w, h):
+    """The title on a dark ground. The name chooses the colour, so ten programs in a loader do not look alike."""
     from .media import FONT
-    subprocess.run(['magick', '-size', f'{w}x{h}', 'xc:#1a2036', '(', '-size', f'{w - 8}x{h - 8}', '-background', 'none', '-fill', 'white', '-font', FONT, '-gravity', 'center', f'caption:{title}', ')', '-gravity', 'center', '-composite', to], check=True)
+    subprocess.run(['magick', '-size', f'{w}x{h}', f'xc:hsl({zlib.crc32(title.encode()) % 360},45%,22%)', '(', '-size', f'{w - 8}x{h - 8}', '-background', 'none', '-fill', 'white', '-font', FONT, '-gravity', 'center', f'caption:{title}', ')', '-gravity', 'center', '-composite', to], check=True)
 
 
 def banner(png, title, author, description):

@@ -53,7 +53,7 @@ def analyse(d, elf, console):
     if 'pixels' in counts: s['overdraw'] = round(sum(counts['pixels']) / len(counts['pixels']) / 307200, 2)
     folded, own = Counter(), Counter()
     for st in d['stacks']:
-        pc, lr, *up = st; chain = [elf.function(pc) or '?']; l = elf.function(lr - 4)
+        pc, lr, *up = st + [0] * (2 - len(st)); chain = [elf.function(pc) or '?']; l = elf.function(lr - 4)
         if l and l != chain[0] and (not up or lr != up[0]): chain.append(l)                           # a leaf function keeps its caller in LR; LR inside itself is stale
         for a in up:
             g = elf.function(a - 4)

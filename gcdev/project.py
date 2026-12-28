@@ -61,6 +61,21 @@ class Project:
 
     def flows(self): return {p.stem: p for p in sorted(self.path(self.c['flows']).glob('*.py'))}
 
+    def addresses(self, elf, names):
+        """{name: address} for variables a flow watches: `yaw`, `player+8`, or a field such as `app.camera.yaw` or `player[1].x`, which the debug information places."""
+        plain = [n for n in names if not re.search(r'[.\[]', n)]; fields = [n for n in names if n not in plain]; out = {n: elf.address(n) for n in plain}
+        if not fields: return out
+        for n in fields:
+            if not re.fullmatch(r'[A-Za-z_]\w*(\.[A-Za-z_]\w*|\[\d+\])+', n): raise SystemExit(f'{n} is not a field a flow can watch. Write it like app.camera.yaw or player[1].x')
+        r = self.run("PATH=$PATH:/opt/devkitpro/devkitPPC/bin powerpc-eabi-gdb -nx -batch " + ' '.join(f"-ex 'printf \"@%u %u\\n\", (unsigned)&{n}, (unsigned)sizeof({n})'" for n in fields) + f" '{elf.path}' 2>&1"); lines = [l for l in r.stdout.splitlines() if l.startswith('@') or not l.startswith('warning')]
+        if len(lines) != len(fields): raise SystemExit(f'Could not look up {", ".join(fields)}:\n{r.stdout[-1000:]}')
+        for n, l in zip(fields, lines):
+            if not l.startswith('@'): raise SystemExit(f'{n}: {l}')
+            at, size = map(int, l[1:].split())
+            if size != 4: raise SystemExit(f'{n} is {size} bytes. A flow can only watch 32-bit variables: int32_t, u32 or float.')
+            out[n] = at
+        return out
+
     def addr2line(self, elf, addrs):
         """[(function, file:line)] for each address, innermost first where code was inlined."""
         if not addrs: return []

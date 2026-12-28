@@ -291,7 +291,7 @@ def main():
     c = cmd('report', cmd_report, 'one page for a person to review'); c.add_argument('title', nargs='?'); c.add_argument('--note')
     c = cmd('hw', cmd_hw, 'console: set ADDRESS, send [FILE], check, checklist, rehearse'); c.add_argument('--loader', help='gekkoboot.dol, kept for later rehearsals'); c.add_argument('--swiss', help='swiss.dol, kept for later rehearsals'); c.add_argument('--again', action='store_true', help='ask every checklist step again'); c.add_argument('what', choices=('set', 'send', 'check', 'checklist', 'rehearse')); c.add_argument('value', nargs='?')
     c = cmd('decode', cmd_decode, 'turn crash addresses into source lines'); c.add_argument('address', nargs='+'); c.add_argument('--elf')
-    cmd('doctor', cmd_doctor, 'check the tools'); c = cmd('setup-dolphin', cmd_setup, 'build the windowless Dolphin once'); c.add_argument('source'); c.add_argument('--build-dir')
+    cmd('doctor', cmd_doctor, 'check the tools'); c = cmd('setup-dolphin', cmd_setup, 'build the windowless Dolphin once'); c.add_argument('source', nargs='?', help='a Dolphin source folder. Without it, the right version is downloaded'); c.add_argument('--build-dir')
     c = cmd('sd', cmd_sd, 'make an SD card image, blank or with files'); c.add_argument('file'); c.add_argument('files', nargs='*', help='files for its top folder'); c.add_argument('--size', type=int, default=256, help='in MB')
     cmd('stop', cmd_stop, 'remove the build containers'); a = A.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     if getattr(a, 'rehearse', False): a.console = True

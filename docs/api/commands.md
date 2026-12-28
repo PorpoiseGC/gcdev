@@ -183,11 +183,12 @@ gcdev doctor
 Build the windowless Dolphin once.
 
 ```sh
-gcdev setup-dolphin SOURCE
+gcdev setup-dolphin [SOURCE]
 ```
 
 | | |
 |---|---|
+| `SOURCE` | a Dolphin source folder. Without it, the right version is downloaded |
 | `--build-dir BUILD_DIR` | where to build it |
 
 ## `sd`
