@@ -1,5 +1,5 @@
 """gcdev: build, run, test, profile and record GameCube programs."""
-import argparse, json, os, shutil, signal, subprocess, sys, time
+import argparse, json, os, shutil, signal, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from . import doctor, hw, perf, session
@@ -89,6 +89,20 @@ def cmd_perf(a):
     return 0 if r['pass'] and all(b['ok'] is not False for b in v['budget']) else 1
 
 
+def cmd_limits(a):
+    """Measure what the console can do. In Dolphin this only checks that each test draws what it should."""
+    p = Project(HOME / 'limits')
+    if not a.no_build and not p.build()[0]: return 1
+    s = make(p, p.elf, a, 'limits'); r = s.run(lambda gc: gc.self_test(60)); say(r); real = a.console and not a.rehearse
+    rows = [l[10:].split('|') for l in s.text.splitlines() if l.startswith('@gc bench ')]; scale = {'pixels': (1e6, 'million pixels/s'), 'triangles': (1e6, 'million triangles/s'), 'bytes': (1 << 20, 'MB/s'), 'reads': (1e6, 'million reads/s'), 'results': (1e6, 'million results/s')}
+    out = [f"# What the console can do\n\nMeasured {time.strftime('%Y-%m-%d')} {s.where}." + ('' if real else ' **These times mean nothing: Dolphin does not model them.**'), '', '| Group | Test | Best | Typical | Which means |', '|---|---|---|---|---|']; data = []
+    for g, n, amount, unit, best, mid in rows:
+        k, u = scale[unit]; rate = lambda t: int(amount) / max(int(t), 1) * 40.5e6 / k; data.append({'group': g, 'test': n, 'best': rate(best), 'typical': rate(mid), 'unit': u})
+        per = {'pixels': (307200, 'full screens per 60 Hz frame'), 'triangles': (1000, 'thousand triangles per 60 Hz frame')}.get(unit)
+        out.append(f"| {g} | {n} | {rate(best):.4g} {u} | {rate(mid):.4g} | {f'{rate(best) * k / 59.94 / per[0]:.3g} {per[1]}' if per else ''} |")
+    f = p.out / ('limits-console' if real else 'limits-dolphin'); f.with_suffix('.md').write_text('\n'.join(out) + '\n'); f.with_suffix('.json').write_text(json.dumps(data, indent=1)); print('\n'.join(out) + '\n' if real else f"{len(rows)} tests ran and {r['checks']['passed']} checks of what they drew passed. The speeds need the console: `gcdev limits --console`."); print(f"Saved: {f.with_suffix('.md')}"); return 0 if r['pass'] else 1
+
+
 def cmd_dev(a):
     """Rebuild and relaunch when a file is saved."""
     p = Project(); roots = [p.path(w) for w in p.c['watch']]
@@ -155,6 +169,22 @@ def cmd_decode(a):
     return 0
 
 
+def cmd_sd(a):
+    """A blank FAT32 card image for Dolphin."""
+    f = Path(a.file)
+    if f.exists(): raise SystemExit(f'{f} already exists')
+    if not 64 <= a.size <= 2048: raise SystemExit('Between 64 and 2048 MB, please')
+    total = a.size * 2048; per = 1 if a.size <= 256 else 8; fat = (total // per * 4 + 511) // 512
+    boot = bytearray(512); boot[:11] = b'\xeb\x58\x90GCDEV   '; boot[510:] = b'\x55\xaa'
+    struct.pack_into('<HBHBHHBHHHII', boot, 11, 512, per, 32, 2, 0, 0, 0xf8, 0, 63, 255, 0, total); struct.pack_into('<IHHIHH', boot, 36, fat, 0, 0, 2, 1, 6)
+    boot[64:67] = b'\x80\0\x29'; boot[67:71] = b'gcdv'; boot[71:90] = b'GCDEV      FAT32   '
+    info = bytearray(512); info[:4] = b'RRaA'; info[484:488] = b'rrAa'; struct.pack_into('<II', info, 488, 0xffffffff, 0xffffffff); info[510:] = b'\x55\xaa'
+    with open(f, 'wb') as o:
+        o.truncate(total * 512)
+        for at, data in ((0, boot), (1, info), (6, boot), (7, info), (32, struct.pack('<III', 0x0ffffff8, 0x0fffffff, 0x0fffffff)), (32 + fat, struct.pack('<III', 0x0ffffff8, 0x0fffffff, 0x0fffffff))): o.seek(at * 512); o.write(data)
+    print(f'Made {f}, {a.size} MB'); return 0
+
+
 def cmd_build(a): p = Project(); t = time.time(); ok, _ = p.build(p.c['release_build'] if a.release else None); print(f"{'Built' if ok else 'FAILED'} in {time.time() - t:.2f}s"); return 0 if ok else 1
 def cmd_doctor(a): return 0 if doctor.doctor() else 1
 def cmd_setup(a): doctor.build_dolphin(a.source, a.build_dir); return 0
@@ -174,10 +204,12 @@ def main():
     c = cmd('test', cmd_test, 'run every test in parallel', True); c.add_argument('names', nargs='*'); c.set_defaults(no_video=True)
     c = cmd('flow', cmd_flow, 'run scripted scenarios and record them', True); c.add_argument('names', nargs='*'); c.add_argument('--no-video', action='store_true')
     c = cmd('perf', cmd_perf, 'profile, and check the budget', True); c.add_argument('scene', nargs='?'); c.add_argument('--frames', type=int, default=240); c.add_argument('--warmup', type=int, default=30); c.add_argument('--hz', type=int, default=1009); c.add_argument('--flow', help='drive the program with this flow meanwhile'); c.add_argument('--save', action='store_true', help='keep as the baseline'); c.set_defaults(no_video=True)
+    c = cmd('limits', cmd_limits, 'measure what the console can do', True); c.set_defaults(no_video=True)
     c = cmd('compare', cmd_compare, 'one flow on two commits, side by side', True); c.add_argument('flow'); c.add_argument('before'); c.add_argument('after', nargs='?', default='now')
     c = cmd('hw', cmd_hw, 'console: set ADDRESS, send [FILE], check'); c.add_argument('what', choices=('set', 'send', 'check')); c.add_argument('value', nargs='?')
     c = cmd('decode', cmd_decode, 'turn crash addresses into source lines'); c.add_argument('address', nargs='+'); c.add_argument('--elf')
     cmd('doctor', cmd_doctor, 'check the tools'); c = cmd('setup-dolphin', cmd_setup, 'build the windowless Dolphin once'); c.add_argument('source'); c.add_argument('--build-dir')
+    c = cmd('sd', cmd_sd, 'make a blank SD card image'); c.add_argument('file'); c.add_argument('--size', type=int, default=256, help='in MB')
     cmd('stop', cmd_stop, 'remove the build containers'); a = A.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     if getattr(a, 'rehearse', False): a.console = True
     sys.exit(a.fn(a))

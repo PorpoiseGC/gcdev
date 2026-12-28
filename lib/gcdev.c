@@ -1,4 +1,4 @@
-/* gcdev runtime for libogc2. See gcdev.h for the interface and docs/protocol.md for the lines it prints. */
+/* gcdev runtime for libogc2. See gcdev.h for the interface and docs/console.md for the lines it prints. */
 #ifdef GCDEV
 #include "gcdev.h"
 #include <ogc/context.h>
