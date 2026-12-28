@@ -5,9 +5,13 @@ permissions:
   contents: read
 jobs:
   tool:
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: brew install imagemagick
       - run: python3 -m unittest discover tests
       - run: python3 tools/api_docs.py --check
   programs:
