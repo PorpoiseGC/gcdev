@@ -1,6 +1,6 @@
 Stop the network adapter from losing interrupts
 
-The network thread and the CPU thread both changed the interrupt flags, without a lock, and clearing one flag cleared them all. Now and then a "send complete" got lost. libogc2 then waits for it forever and the network is dead. Easy to see with `gcdev flow link` in several copies at once.
+The network thread and the CPU thread both changed the interrupt flags in BBA_IR, without a lock. Now and then the network thread wrote back an old value and a "send complete" got lost. libogc2 then waits for it forever and the network is dead. The patch also makes clearing one flag leave the others alone. Easy to see with `gcdev flow link` in several copies at once.
 
 Applies after bba-receive-buffer.patch.
 
