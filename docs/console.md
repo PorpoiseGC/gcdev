@@ -50,7 +50,7 @@ gcdev hw rehearse --loader gekkoboot.dol --swiss swiss.dol
 
 `swiss.dol` is the packed file from a Swiss release or your own build, the same one that goes on the card as `ipl.dol`. The private network lives in `gcdev/lan.py`. It connects the console to this Mac only, with no root rights and no way to the internet.
 
-This needs the patched Dolphin that `gcdev setup-dolphin` builds. The patches are in `patches/dolphin`, each with its reason on top.
+This needs the patched Dolphin that `gcdev setup-dolphin` builds. The fixes are commits in [our fork](https://github.com/PorpoiseGC/dolphin), each with its reason.
 
 ## Checklists
 

@@ -1,7 +1,7 @@
 """Pictures, sound and video."""
-import array, bisect, struct, subprocess, time, wave, zlib
+import array, bisect, os, struct, subprocess, time, wave, zlib
 
-FONT = '/System/Library/Fonts/Supplemental/Arial.ttf'
+FONT = next((f for f in ('/System/Library/Fonts/Supplemental/Arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf') if os.path.exists(f)), 'Arial')      # a Mac's, or Linux's for GitHub's checks
 
 
 def png(path, w, h, rgb):

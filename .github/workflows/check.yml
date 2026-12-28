@@ -5,13 +5,11 @@ permissions:
   contents: read
 jobs:
   tool:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
+    container: python:3.13-trixie
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - run: brew install imagemagick
+      - run: apt-get update -q && apt-get install -qy imagemagick fonts-dejavu-core
       - run: python3 -m unittest discover tests
       - run: python3 tools/api_docs.py --check
   programs:

@@ -57,7 +57,7 @@ brew install ffmpeg imagemagick cmake ninja pkg-config
 
 Now make [your first program](docs/first-program.md). To add gcdev to a program that you already have, see [projects](docs/projects.md).
 
-Why a Dolphin of its own? The usual one cannot pretend that a GameCube has an SD card. This one can, and it has [five fixes](patches/dolphin) that programs with cards and networks need. The result is also [our fork of Dolphin](https://github.com/PorpoiseGC/dolphin).
+Why a Dolphin of its own? The usual one cannot pretend that a GameCube has an SD card. This one can, and it has five fixes that programs with cards and networks need. It is [our fork of Dolphin](https://github.com/PorpoiseGC/dolphin), where each fix is a commit that says what it does and why. It is not official Dolphin: if something goes wrong with it, tell us and not the Dolphin team.
 
 ## More to read
 
@@ -96,6 +96,6 @@ A report that it worked on your console helps as much as code. [CONTRIBUTING.md]
 
 ## Licence
 
-[MIT](LICENSE). The changes to Dolphin in `patches/dolphin` have [Dolphin's own licence](patches/dolphin/README.md), GPL-2.0-or-later. Programs that you make with gcdev are yours.
+[MIT](LICENSE). The Dolphin that `gcdev setup-dolphin` downloads and builds is a separate program with its own licence, GPL-2.0-or-later. Programs that you make with gcdev are yours.
 
 Not connected with Nintendo.
