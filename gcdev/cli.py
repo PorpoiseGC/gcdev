@@ -2,7 +2,7 @@
 import argparse, contextlib, json, os, shutil, signal, struct, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from . import checklist, doctor, hw, perf, release, report, session
+from . import boot, card, checklist, doctor, hw, perf, release, report, session
 from .project import HOME, Project, sh
 
 
@@ -15,6 +15,7 @@ def load(path):
 def make(p, elf, a, label, out=None, args=None, watch=(), sd=None, quiet=False, settings=None):
     extra = dict(x.split('=', 1) for x in a.arg); k = dict(label=label, out=out, args=p.c.get('args', {}) | (args or {}) | extra, watch=watch, quiet=quiet, video=not getattr(a, 'no_video', False))
     sd = sd or p.c['sd']
+    if getattr(a, 'machine', None): return session.Console(p, elf, machine=a.machine, **k)
     if a.console: return session.Console(p, elf, host=doctor.settings().get('console'), rehearse=a.rehearse, sd=p.path(sd) if sd else None, **k)
     return session.Dolphin(p, elf, backend=a.backend or p.c['backend'], speed=getattr(a, 'speed', '1.0'), sd=p.path(sd) if sd else None, settings=p.c['dolphin'] | (settings or {}) | dict(x.split('=', 1) for x in a.set), **k)
 
@@ -230,7 +231,24 @@ def cmd_hw(a):
     if a.what == 'checklist': p = Project(); return checklist.run(p, commit(p), a.again)
     if a.what == 'send':
         f = Path(a.value or Project().elf); b = f.read_bytes(); n = hw.send(host, session.Elf.loadable(b) if b[:4] == b'\x7fELF' else b, f.name); print(f'Sent {f.name}, {n // 1024} KB'); return 0
+    if a.what == 'rehearse': return rehearse(a)
     return 0 if doctor.doctor(console=True) else 1
+
+
+def rehearse(a):
+    """The first console session with the real loader and Swiss, in Dolphin. Uses the self-test program, which has something for every case."""
+    boot.remember(a.loader, a.swiss); p = Project(HOME / 'examples/selftest'); ok, text = p.build()
+    if not ok: print(text); return 1
+    a.console, a.backend, a.arg, a.set, a.no_video = True, None, [], [], True
+    def flow(name, path, m): ns = load(path); s = make(p, p.elf, argparse.Namespace(**vars(a), machine=m), name, p.out / 'boot-rehearsal', ns.get('ARGS'), ns.get('WATCH', ()), quiet=True); return s.run(ns['flow'])
+    def simple(name, args, fn, m): return make(p, p.elf, argparse.Namespace(**vars(a), machine=m), name, p.out / 'boot-rehearsal', args, quiet=True).run(fn)
+    F = HOME / 'examples/selftest/flows'; jobs = [('controls', lambda m: flow('controls', F / 'controls.py', m)), ('crash', lambda m: flow('crash', F / 'crash.py', m)), ('link', lambda m: flow('link', F / 'link.py', m)),
+        ('self-test', lambda m: simple('self-test', {}, lambda gc: gc.self_test(20), m)), ('SD card', lambda m: simple('files', {'scene': 'files'}, lambda gc: gc.self_test(20), m)), ('stuck in a loop', lambda m: simple('hang', {'scene': 'hang'}, lambda gc: gc.wait(2), m))]
+    print('Rehearsing in Dolphin, with gekkoboot and Swiss. This is not a console.')
+    with ThreadPoolExecutor(1) as x:
+        other = x.submit(boot.wrong_name, p, lambda m: simple('wrong-name-run', {}, lambda gc: gc.self_test(20), m)); done = boot.run(p, jobs); ok, d = other.result()
+    print(f"  {'ok  ' if ok else 'FAIL'} with Swiss under another name on the card, it does not come back ({d})"); done.append(('wrong name', ok, d)); bad = sum(not ok for _, ok, _ in done)
+    print(f"{len(done) - bad} of {len(done)} steps passed. Pictures: {p.out / 'boot-rehearsal'}"); return bool(bad)
 
 
 def cmd_decode(a):
@@ -240,19 +258,10 @@ def cmd_decode(a):
 
 
 def cmd_sd(a):
-    """A blank FAT32 card image for Dolphin."""
+    """A FAT32 card image for Dolphin."""
     f = Path(a.file)
     if f.exists(): raise SystemExit(f'{f} already exists')
-    if not 64 <= a.size <= 2048: raise SystemExit('Between 64 and 2048 MB, please')
-    total = a.size * 2048; per = 1 if a.size <= 256 else 8; fat = (total // per * 4 + 511) // 512
-    boot = bytearray(512); boot[:11] = b'\xeb\x58\x90GCDEV   '; boot[510:] = b'\x55\xaa'
-    struct.pack_into('<HBHBHHBHHHII', boot, 11, 512, per, 32, 2, 0, 0, 0xf8, 0, 63, 255, 0, total); struct.pack_into('<IHHIHH', boot, 36, fat, 0, 0, 2, 1, 6)
-    boot[64:67] = b'\x80\0\x29'; boot[67:71] = b'gcdv'; boot[71:90] = b'GCDEV      FAT32   '
-    info = bytearray(512); info[:4] = b'RRaA'; info[484:488] = b'rrAa'; struct.pack_into('<II', info, 488, 0xffffffff, 0xffffffff); info[510:] = b'\x55\xaa'
-    with open(f, 'wb') as o:
-        o.truncate(total * 512)
-        for at, data in ((0, boot), (1, info), (6, boot), (7, info), (32, struct.pack('<III', 0x0ffffff8, 0x0fffffff, 0x0fffffff)), (32 + fat, struct.pack('<III', 0x0ffffff8, 0x0fffffff, 0x0fffffff))): o.seek(at * 512); o.write(data)
-    print(f'Made {f}, {a.size} MB'); return 0
+    card.make(f, a.size, {Path(x).name: Path(x).read_bytes() for x in a.files}); print(f'Made {f}, {a.size} MB'); return 0
 
 
 def cmd_build(a): p = Project(); t = time.time(); ok, _ = p.build(p.c['release_build'] if a.release else None); print(f"{'Built' if ok else 'FAILED'} in {time.time() - t:.2f}s"); return 0 if ok else 1
@@ -280,10 +289,10 @@ def main():
     c = cmd('approve', cmd_approve, 'accept the pictures of the last run'); c.add_argument('names', nargs='*')
     c = cmd('release', cmd_release, 'package a version and prove that the files start; publishes nothing', runs=True); c.add_argument('version'); c.add_argument('--schema', help='the Depot manifest schema')
     c = cmd('report', cmd_report, 'one page for a person to review'); c.add_argument('title', nargs='?'); c.add_argument('--note')
-    c = cmd('hw', cmd_hw, 'console: set ADDRESS, send [FILE], check, checklist'); c.add_argument('--again', action='store_true', help='ask every checklist step again'); c.add_argument('what', choices=('set', 'send', 'check', 'checklist')); c.add_argument('value', nargs='?')
+    c = cmd('hw', cmd_hw, 'console: set ADDRESS, send [FILE], check, checklist, rehearse'); c.add_argument('--loader', help='gekkoboot.dol, kept for later rehearsals'); c.add_argument('--swiss', help='swiss.dol, kept for later rehearsals'); c.add_argument('--again', action='store_true', help='ask every checklist step again'); c.add_argument('what', choices=('set', 'send', 'check', 'checklist', 'rehearse')); c.add_argument('value', nargs='?')
     c = cmd('decode', cmd_decode, 'turn crash addresses into source lines'); c.add_argument('address', nargs='+'); c.add_argument('--elf')
     cmd('doctor', cmd_doctor, 'check the tools'); c = cmd('setup-dolphin', cmd_setup, 'build the windowless Dolphin once'); c.add_argument('source'); c.add_argument('--build-dir')
-    c = cmd('sd', cmd_sd, 'make a blank SD card image'); c.add_argument('file'); c.add_argument('--size', type=int, default=256, help='in MB')
+    c = cmd('sd', cmd_sd, 'make an SD card image, blank or with files'); c.add_argument('file'); c.add_argument('files', nargs='*', help='files for its top folder'); c.add_argument('--size', type=int, default=256, help='in MB')
     cmd('stop', cmd_stop, 'remove the build containers'); a = A.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     if getattr(a, 'rehearse', False): a.console = True
     sys.exit(a.fn(a))

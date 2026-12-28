@@ -1,5 +1,5 @@
 """Tests that need no emulator: python3 -m unittest discover tests. The rest is covered by `gcdev test` in examples/selftest."""
-import socket, struct, subprocess, sys, tempfile, threading, unittest, zlib
+import socket, struct, subprocess, sys, tempfile, threading, time, unittest, zlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
 from gcdev import hw, media, pack, perf, release
@@ -106,5 +106,52 @@ class Template(unittest.TestCase):
             for f in d.rglob('*'):
                 if f.is_file() and '.git/' not in str(f) and f.suffix != '.png': self.assertNotRegex(f.read_text(), '@[A-Z]+@', f)
             self.assertNotEqual(subprocess.run([ROOT / 'bin/gcdev', 'new', d], stderr=subprocess.PIPE).returncode, 0)
+
+
+class Card(unittest.TestCase):
+    def test_a_file_can_be_read_back(self):
+        from gcdev import card
+        data = bytes(range(256)) * 40 + b'end'
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'c.img'; card.make(f, 64, {'ipl.dol': data, 'empty.txt': b''}); b = f.read_bytes()
+        per, start = b[13], struct.unpack_from('<H', b, 14)[0]; fat = struct.unpack_from('<I', b, 36)[0]; at = lambda c: (start + 2 * fat + (c - 2) * per) * 512
+        e = b[at(2):][:32]; self.assertEqual(e[:11], b'IPL     DOL'); c = struct.unpack_from('<H', e, 26)[0]; got = b''
+        while c < 0x0ffffff8: got += b[at(c):][:per * 512]; c = struct.unpack_from('<I', b, start * 512 + 4 * c)[0]
+        self.assertEqual(got[:struct.unpack_from('<I', e, 28)[0]], data)
+    def test_a_long_name_is_refused(self):
+        from gcdev import card
+        with self.assertRaises(SystemExit): card.short('much-too-long.dol')
+
+
+class PrivateNetwork(unittest.TestCase):
+    """Plays the console's side with hand-made frames, and loses some on purpose."""
+    def setUp(self):
+        from gcdev import lan
+        self.L = lan; self.d = tempfile.TemporaryDirectory(dir='/tmp'); self.lan = lan.Lan(Path(self.d.name) / 'l'); self.wire = socket.socket(socket.AF_UNIX); self.wire.connect(self.lan.path); self.wire.settimeout(3); self.f = self.wire.makefile('rb')
+    def tearDown(self): self.f.close(); self.wire.close(); self.lan.close(); self.d.cleanup()
+    def put(self, flags, seq, ack, sport, dport, data=b'', dst=None):
+        L = self.L; h = struct.pack('>HHIIBBHHH', sport, dport, seq & 0xffffffff, ack & 0xffffffff, 0x50, flags, 8192, 0, 0) + data; f = L.MAC + b'\x02conso' + b'\x08\0' + L.packet(6, L.THEM, dst or L.US, h); self.wire.sendall(struct.pack('<H', len(f)) + f)
+    def get(self):
+        n = struct.unpack('<H', self.f.read(2))[0]; b = self.f.read(n)[14:]; total = struct.unpack('>H', b[2:4])[0]; t = b[20:total]; pseudo = b[12:20] + struct.pack('>BBH', 0, 6, len(t)); self.assertEqual(self.L.checksum(pseudo + t), 0, 'bad checksum')
+        sp, dp, seq, ack, off, flags = struct.unpack('>HHIIBB', t[:14]); return sp, dp, seq, ack, flags, t[(off >> 4) * 4:]
+    def test_a_program_reaches_the_console_although_a_frame_is_lost(self):
+        L = self.L; time.sleep(.1); s = socket.create_connection(('127.0.0.1', self.lan.port)); s.sendall(b'x' * 3000); s.shutdown(socket.SHUT_WR)
+        self.get(); sp, dp, seq, _, flags, _ = self.get()                                          # the first knock is ignored, the second is answered
+        self.assertEqual((dp, flags), (4299, L.SYN)); self.put(L.SYN | L.ACK, 100, seq + 1, 4299, sp); want = seq + 1; got = b''; lost = False
+        while True:
+            _, _, q, _, flags, data = self.get()
+            if data and not lost and len(got): lost = True; continue
+            if q == want & 0xffffffff:
+                got += data; want += len(data)
+                if flags & L.FIN: want += 1
+                self.put(L.ACK, 101, want, 4299, sp)
+                if flags & L.FIN: break
+        self.assertTrue(lost); self.assertEqual(got, b'x' * 3000); s.close()
+    def test_the_console_reaches_this_mac_and_nothing_else(self):
+        L = self.L; srv = socket.create_server(('127.0.0.1', 0)); port = srv.getsockname()[1]
+        self.put(L.SYN, 500, 0, 1000, port); _, _, seq, ack, flags, _ = self.get(); self.assertEqual((ack, flags), (501, L.SYN | L.ACK)); c, _ = srv.accept(); c.settimeout(3)
+        self.put(L.ACK, 501, seq + 1, 1000, port); self.put(L.ACK | L.PSH, 501, seq + 1, 1000, port, b'hello'); self.assertEqual(c.recv(9), b'hello'); self.assertEqual(self.get()[3], 506)
+        self.put(L.SYN, 9, 0, 1001, port, dst='1.1.1.1'); self.assertTrue(self.get()[4] & L.RST); c.close(); srv.close()
+
 
 if __name__ == '__main__': unittest.main()

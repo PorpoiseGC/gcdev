@@ -8,11 +8,19 @@ A save game exploit is enough: gcdev only needs Swiss on its menu. With the SD c
 
 1. On the memory card: the exploit save for your exact version of the disc, and gekkoboot as `boot.dol`.
 2. On the SD card in the adapter: Swiss as `ipl.dol`, in the top folder.
-3. Start Melee and set off the exploit. Swiss appears.
+3. Start Melee and set off the exploit. Swiss appears, with its settings open the first time.
+4. Choose **Save & Exit** once (press B, left, A), so it does not ask again. The network starts by itself with WIZnet (ETH2SP1) and ENC28J60 adapters. With Nintendo's own adapter, first set *Init network at startup* to Yes on page 4.
 
-You do this once per power-on, not once per run. Swiss leaves a small loader in memory, and when a program exits it starts the first of `autoexec.dol`, `boot.dol`, `boot2.dol` and `ipl.dol` that it finds on an SD card. **So Swiss must be on the SD card under one of those names.** If Swiss itself was started from the memory card and there is no SD card, every run ends in a trip through Melee. This is from Swiss's source; no one has tried it with gcdev yet.
+You do this once per power-on, not once per run. Swiss leaves a small loader in memory, and when a program exits it starts the first of `autoexec.dol`, `boot.dol`, `boot2.dol` and `ipl.dol` that it finds on an SD card. **So Swiss must be on the SD card under one of those names.** If Swiss itself was started from the memory card and there is no SD card, every run ends in a trip through Melee. Both were checked in the boot rehearsal below, with the real gekkoboot and Swiss in Dolphin; on a console they are still untried.
 
-After a hard hang or a power-off, start Melee again. A memory card file from `gcdev release` can take gekkoboot's place to start your own program directly.
+| How the program ends | What happens |
+|---|---|
+| It exits, or gcdev ends the run | Swiss comes back |
+| It crashes | The crash is reported, then Swiss comes back |
+| It is stuck in a loop | `gcdev` can still end it, and Swiss comes back |
+| It stops everything, interrupts too | Power off, then Melee again |
+
+A memory card file from `gcdev release` can take gekkoboot's place to start your own program directly.
 
 ## First run
 
@@ -25,6 +33,24 @@ After a hard hang or a power-off, start Melee again. A memory card file from `gc
 Or let `gcdev hw checklist` in `examples/selftest` lead you through all of it.
 
 The Mac must accept connections on port 4300. macOS may ask once whether Python may accept incoming connections: allow it.
+
+## Rehearse the first session
+
+`gcdev hw rehearse` plays the chain after the exploit in Dolphin: gekkoboot starts Swiss from an SD card, Swiss receives six programs over a private network, and has to come back after each. It takes about 2 minutes on one power-on, and says nothing about real adapters, cables, timing or the exploit.
+
+It needs both programs once, and keeps them:
+
+```bash
+tools/build-gekkoboot.sh PATH-TO-GEKKOBOOT-SOURCE gekkoboot.dol
+```
+
+```bash
+gcdev hw rehearse --loader gekkoboot.dol --swiss swiss.dol
+```
+
+`swiss.dol` is the packed file from a Swiss release or your own build, the same one that goes on the card as `ipl.dol`. The private network lives in `gcdev/lan.py`. It connects the console to this Mac only, with no root rights and no way to the internet.
+
+This needs the patched Dolphin that `gcdev setup-dolphin` builds. The patches are in `patches/dolphin`, each with its reason on top.
 
 ## Checklists
 
@@ -48,7 +74,7 @@ checklist = [
 | Works, then drops (W5500 adapters such as ETH2SP1) | In Swiss, set *WIZnet W5500 Speed* to 16MHz and restart the console. Swiss passes this on to the programs it starts |
 | Hangs as it starts | Swiss had a report of this when the network is already running at launch. Power off and on, and note what was on screen |
 
-`--rehearse` runs the same path with Dolphin in place of the console. If that works and the console does not, the problem is the hardware, the network or Swiss.
+`--rehearse` runs the same path with Dolphin in place of the console and a stand-in for Swiss, which is quicker than the full rehearsal above. If that works and the console does not, the problem is the hardware, the network or Swiss.
 
 ## How it talks
 

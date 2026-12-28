@@ -50,7 +50,7 @@ static void files(void) {
 }
 static void controls(void) {
 	gc_mark("ready");
-	for (u32 n = 0;; n++) {
+	for (;;) {
 		PAD_ScanPads(); presses += !!(PAD_ButtonsDown(0) & PAD_BUTTON_A); held_now = PAD_ButtonsHeld(0); stick_x = PAD_StickX(0); trigger_l = PAD_TriggerL(0); trigger_r = PAD_TriggerR(0);
 		layer(presses * 60, 90, 160); GX_CopyDisp(xfb, GX_TRUE); GX_DrawDone(); VIDEO_WaitVSync();
 	}
@@ -63,5 +63,6 @@ int main(void) {
 	if (!strcmp(s, "controls")) controls();
 	if (!strcmp(s, "crash")) { struct thing t = {{0}, NULL}; printf("following a null pointer\n"); update_things(&t); }
 	if (!strcmp(s, "hang")) for (;;) sink++;
+	if (!strcmp(s, "freeze")) { printf("freezing now\n"); for (int i = 0; i < 60; i++) VIDEO_WaitVSync(); IRQ_Disable(); for (;;) sink++; }        /* worse than a hang: nothing else runs either, not even the link */
 	self_test();
 }

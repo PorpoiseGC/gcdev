@@ -180,8 +180,8 @@ class Session:
 class Dolphin(Session):
     where = 'in Dolphin, not on a console'
 
-    def __init__(self, *a, backend='headless', speed='1.0', bba=False, **k):
-        super().__init__(*a, **k); self.backend, self.speed, self.bba = backend, speed, bba
+    def __init__(self, *a, backend='headless', speed='1.0', bba=False, lan=False, **k):
+        super().__init__(*a, **k); self.backend, self.speed, self.bba, self.lan = backend, speed, bba, lan
         if not APPS[backend].exists(): raise SystemExit(f'{APPS[backend]} is missing. Run `gcdev doctor`.')
         self.tmp = Path(tempfile.mkdtemp(prefix='gcd', dir='/tmp')); self.seen, self.raw, self.at, self.rest = {}, '', 0, ''   # /tmp because a unix socket path may be 104 bytes at most
 
@@ -191,6 +191,7 @@ class Dolphin(Session):
         os.mkfifo(P / 'Pipes/pad'); self.pad = os.open(P / 'Pipes/pad', os.O_RDWR | os.O_NONBLOCK)
         core = {'MMU': 'True', 'SlotA': '8', 'SlotB': '255', 'SerialPort1': '12' if self.bba else '255', 'EmulationSpeed': self.speed, 'FallbackRegion': {'NTSC-J': 0, 'NTSC-U': 1, 'PAL': 2}[self.project.c['region']]}   # without this, Dolphin guesses the region from the Mac's language settings
         if self.bba: core['BBA_BUILTIN_DNS'] = '1.1.1.1'
+        if self.lan: from .lan import Lan; self.lan = Lan(P / 'lan', log=lambda s: self.quiet or print(f'  {time.time() - self.t0:6.2f}s  ({s})')); core |= {'SerialPort1': '11', 'BBA_TAPSERVER_DESTINATION': P / 'lan'}
         if self.sd:
             if self.backend != 'headless': raise SystemExit('Only the headless build has an SD card adapter')
             subprocess.run(['cp', '-c', self.sd, P / 'sd.img'], check=True); core |= {'SerialPort2': '15', 'SP2SDCardPath': P / 'sd.img', 'SlotB': '255'}
@@ -305,19 +306,22 @@ class Console(Session):
     """A real console running Swiss, or a stand-in. Needs a program built with gcdev."""
     where = 'on a real console'; backend = 'console'; crash_wait = .3; PORT = 4300
 
-    def __init__(self, *a, host=None, rehearse=False, **k):
-        super().__init__(*a, **k); self.host, self.port, self.fake = host, self.PORT, None; self.rehearse = rehearse
+    def __init__(self, *a, host=None, rehearse=False, machine=None, **k):
+        super().__init__(*a, **k); self.host, self.port, self.fake = host, self.PORT, None; self.rehearse, self.machine = rehearse, machine
+        if machine: self.where = machine.where; self.backend = 'boot rehearsal'
         if rehearse: self.where = 'in Dolphin through the console link, not on a console'; self.backend = 'rehearsal'
         self.conn = None; self.buf = b''; self.ended = False; self.lock = threading.Lock(); self.pictures = []
 
     def start(self):
         from . import hw
-        self.server = socket.create_server(('', self.port)); self.server.settimeout(45)
-        own = {} if self.rehearse else {'ip': socket.gethostbyname(self.host or '')} if self.host else {}
-        b = self.elf.with_args(self.args | own | {'host': f'{hw.my_ip(self.host)}:{self.port}'})
+        from .lan import THEM, US
+        self.server = socket.create_server(('127.0.0.1', 0) if self.machine else ('', self.port)); self.port = self.server.getsockname()[1]; self.server.settimeout(45)
+        own = {'ip': THEM} if self.machine else {} if self.rehearse else {'ip': socket.gethostbyname(self.host or '')} if self.host else {}
+        b = self.elf.with_args(self.args | own | {'host': f'{US if self.machine else hw.my_ip(self.host)}:{self.port}'})
         if not b: raise SystemExit('This program was built without gcdev, so it cannot report back. Use `gcdev hw send` for it.')
         self.t0 = time.time()
         if self.rehearse: from .rehearse import FakeSwiss; self.fake = FakeSwiss(self.project, self.sd); hw.send('127.0.0.1', self.elf.loadable(b), self.elf.path.name, port=self.fake.port)
+        elif self.machine: hw.send('127.0.0.1', self.elf.loadable(b), self.elf.path.name, port=self.machine.lan.port)
         else: hw.send(self.host, self.elf.loadable(b), self.elf.path.name)
         try: self.conn, _ = self.server.accept()
         except TimeoutError: raise FlowError('the program was sent, but never connected back within 45s' + (f' ({self.fake.problem})' if self.fake and self.fake.problem else ''))

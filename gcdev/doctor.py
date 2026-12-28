@@ -16,17 +16,22 @@ def remember(**k): SUPPORT.mkdir(parents=True, exist_ok=True); SETTINGS.write_te
 
 
 def build_dolphin(source, build=None):
-    """Builds outside the source folder, then packs a small app bundle: on a Mac, Dolphin only finds its data files inside one."""
+    """Builds a private copy of the last commit with the patches from patches/dolphin, so the source folder is never touched, then packs a small app bundle: on a Mac, Dolphin only finds its data files inside one."""
     source = Path(source).expanduser().resolve(); build = Path(build or SUPPORT / 'dolphin-build').expanduser()
     if not (source / 'Data/Sys').exists(): raise SystemExit(f'{source} is not a Dolphin source folder')
-    build.mkdir(parents=True, exist_ok=True)
+    if not (source / '.git').is_dir(): raise SystemExit(f'{source} must be a full clone, not a linked worktree')
+    commit = sh(['git', '-C', source, 'rev-parse', '--short', 'HEAD']).stdout.strip(); build.mkdir(parents=True, exist_ok=True); copy = build / 'source'; shutil.rmtree(copy, ignore_errors=True); patches = sorted((HOME / 'patches/dolphin').glob('*.patch'))
+    for cmd in (['cp', '-Rcp', source, copy], ['git', '-C', copy, 'checkout', '-qf', 'HEAD'], *(['git', '-C', copy, 'apply', p] for p in patches)):
+        r = sh(cmd)
+        if r.returncode: raise SystemExit(f"{' '.join(map(str, cmd))}: {r.stdout}{r.stderr}")
+    source = copy
     for cmd in (['cmake', '-S', source, '-B', build, *FLAGS], ['ninja', '-C', build, '-j', str(max(2, os.cpu_count() * 2 // 3)), 'dolphin-nogui']):
         print('+ ' + ' '.join(map(str, cmd))); r = sh(cmd)
         if r.returncode: raise SystemExit(r.stdout[-3000:])
-    app = SUPPORT / 'Dolphin.app/Contents'; shutil.rmtree(app.parent, ignore_errors=True); (app / 'MacOS').mkdir(parents=True); (app / 'Resources').mkdir()
+    done = SUPPORT / 'Dolphin.app'; new = SUPPORT / 'Dolphin.new'; shutil.rmtree(new, ignore_errors=True); app = new / 'Contents'; (app / 'MacOS').mkdir(parents=True); (app / 'Resources').mkdir()
     shutil.copy(build / 'Binaries/dolphin-emu-nogui', app / 'MacOS'); shutil.copytree(source / 'Data/Sys', app / 'Resources/Sys')
     (app / 'Info.plist').write_text('<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>dolphin-emu-nogui</string><key>CFBundleIdentifier</key><string>local.gcdev.dolphin</string><key>LSUIElement</key><true/></dict></plist>')
-    commit = sh(['git', '-C', source, 'rev-parse', '--short', 'HEAD']).stdout.strip(); (app / 'Resources/built-from.txt').write_text(f'{source} {commit}\n'); print(f'Windowless Dolphin ready, from {commit}')
+    version = commit + (f'+{len(patches)}' if patches else ''); (app / 'Resources/built-from.txt').write_text(f'{version}\n'); shutil.rmtree(done, ignore_errors=True); new.rename(done); print(f'Windowless Dolphin ready, from {commit}' + (f" with {', '.join(p.stem for p in patches)}" if patches else ''))
 
 
 def doctor(console=False):
