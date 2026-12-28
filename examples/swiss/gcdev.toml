@@ -1,0 +1,8 @@
+# Drives Swiss from the outside: no file in its source tree changes. Set SWISS_SRC to a checkout and SWISS_SD to a card image.
+name = "swiss"
+source = "$SWISS_SRC"
+prepare = "make -C cube/patches -j6"      # a fresh checkout needs these first; `gcdev compare` makes one
+build = "make -C cube/swiss -j6"
+elf = "cube/swiss/swiss.elf"
+sd = "$SWISS_SD"
+image = "swiss-build"

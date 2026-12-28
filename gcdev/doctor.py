@@ -8,6 +8,9 @@ FLAGS = '-G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_QT=OFF -DENABLE_NOGUI=ON -
 SETTINGS = SUPPORT / 'settings.json'
 
 
+def dolphin_build(): f = APPS['headless'].parent.parent / 'Resources/built-from.txt'; return f.read_text().split()[-1] if f.exists() else 'unknown'
+
+
 def settings(): return json.loads(SETTINGS.read_text()) if SETTINGS.exists() else {}
 def remember(**k): SUPPORT.mkdir(parents=True, exist_ok=True); SETTINGS.write_text(json.dumps(settings() | k, indent=1))
 
@@ -26,7 +29,7 @@ def build_dolphin(source, build=None):
     commit = sh(['git', '-C', source, 'rev-parse', '--short', 'HEAD']).stdout.strip(); (app / 'Resources/built-from.txt').write_text(f'{source} {commit}\n'); print(f'Windowless Dolphin ready, from {commit}')
 
 
-def doctor():
+def doctor(console=False):
     ok = True
     def say(good, name, detail, needed=True):
         nonlocal ok; ok &= good or not needed; print(f"{'ok ' if good else 'NO ' if needed else ' - '} {name}: {detail}")
@@ -37,8 +40,8 @@ def doctor():
     say(APPS['stock'].exists(), 'Stock Dolphin', 'installed' if APPS['stock'].exists() else 'optional, for a final check', False)
     for t in ('ffmpeg', 'magick'): say(bool(shutil.which(t)), t, shutil.which(t) or 'brew install ' + {'magick': 'imagemagick'}.get(t, t))
     host = settings().get('console')
-    if not host: say(False, 'Console', 'not set; `gcdev hw set ADDRESS`', False)
+    if not host: say(False, 'Console', 'not set; `gcdev hw set ADDRESS`', console)
     else:
-        try: socket.create_connection((host, 4299), timeout=2).close(); say(True, 'Console', f'Swiss answers at {host}', False)
-        except OSError as e: say(False, 'Console', f'{host} does not answer ({e})', False)
+        try: socket.create_connection((host, 4299), timeout=2).close(); say(True, 'Console', f'Swiss answers at {host}', console)
+        except OSError as e: say(False, 'Console', f'{host} does not answer ({e})', console)
     return ok

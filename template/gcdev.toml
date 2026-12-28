@@ -1,0 +1,22 @@
+name = "@NAME@"
+elf = "@NAME@-dev.elf"
+unit = "make -s unit"
+
+[test.self]
+args = { selftest = 1 }
+
+[budget.default]
+overdraw = 2.0
+draws = 50
+frame_ms_p99 = 16.7       # judged on a console only
+long_frames = 0
+
+[release]
+elf = "@NAME@.elf"
+flow = "release"         # played on the finished files
+title = "@TITLE@"
+author = "@AUTHOR@"
+description = "Say in one line what it is."
+category = "games"        # games, emulators, utilities, demos or media
+license = ""              # an SPDX name such as MIT. A release needs one, and a LICENSE file
+repository = ""           # OWNER/NAME on GitHub, for the Dolphin Depot manifest

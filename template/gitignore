@@ -1,0 +1,10 @@
+.gcdev/
+.gcdev-worktrees/
+build/
+build-dev/
+build-unit/
+dist/
+*.elf
+*.dol
+*.img
+.DS_Store

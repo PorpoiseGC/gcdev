@@ -22,6 +22,9 @@ build = "make"
 | `sd` | | SD card image. Each run gets its own copy |
 | `flows` | `flows` | folder of flow scripts |
 | `watch` | source, lib, flows, Makefile | what `gcdev dev` watches |
+| `prepare` | | runs once before `build` in a fresh checkout, for files the build expects to find. `gcdev compare` and `gcdev release` use one |
+| `checklist` | | steps for a person on a real console, see [the console](console.md) |
+| `release` | | what `gcdev release` needs, see [releases](releases.md) |
 | `unit` | | command for tests that run on the Mac; `gcdev test` runs it first |
 | `test` | | self-tests, see below |
 | `budget` | | performance limits, see [profiling](profiling.md) |

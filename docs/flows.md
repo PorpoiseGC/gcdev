@@ -25,6 +25,8 @@ def flow(gc):
 | `value(name, type)` | the variable now |
 | `expect(ok, message)` | fails the flow unless true |
 | `shot(name)` | a picture |
+| `match(name)` | the screen must look like the approved picture, see below |
+| `colors()` | how many colours the last picture has; 1 is a blank screen |
 | `wait(seconds)` | a pause; prefer the waits above |
 
 **Wait for what you need, not for a time.** Speed varies between machines, and a flow that sleeps will fail one day. End each step by checking a value or text: a picture alone proves nothing until someone looks at it.
@@ -32,3 +34,21 @@ def flow(gc):
 Variables must be 32 bits wide, and the compiler must keep them in memory. If gcdev cannot find one, add `volatile`. Use `player+8` for a field.
 
 A flow fails on a crash, even if every check before it passed. When a wait times out in a program built with the runtime, the message says whether the program was idle or stuck in a loop, and on which line.
+
+A whole run may take 90 seconds, so a loop in a flow cannot run for ever. Set `LIMIT = 200` in the flow if it needs longer.
+
+## Approved pictures
+
+`gc.match('menu')` compares the screen with `flows/approved/FLOW/menu.png`. It keeps trying for 4 seconds, so an animation may finish first. Every difference in a flow is collected before it fails.
+
+1. The first run fails, because nothing is approved yet. Open the pictures in `.gcdev/runs/FLOW`.
+2. If they are right, run `gcdev approve` or `gcdev approve FLOW`, and commit the pictures.
+3. After a change, `gcdev report` shows approved, now and difference next to each other. Approve again only if the change is meant.
+
+**Look before you approve.** Approving makes whatever is on screen the right answer.
+
+The scene must be the same on every run: stop animations with an argument, and hide a clock with `ignore=[(x, y, width, height)]`. `tolerance` is the share of pixels that may differ, 0.0005 unless you set it. Pictures are compared only in the windowless Dolphin that made them; on a console and in `gcdev compare` the picture is taken but not judged. `made-with.txt` names the Dolphin build: after changing Dolphin, look at the pictures again.
+
+## Showing the work
+
+`gcdev compare FLOW BEFORE [AFTER]` plays flows on two commits; `now` is your uncommitted work. Name several flows with commas, or `all`. `gcdev report TITLE --note TEXT` then makes `.gcdev/report/index.html`: clips, before and after pictures, pictures waiting for approval, tests, the hardware checklist, and what was not checked. `report.md` beside it is the text for a pull request.

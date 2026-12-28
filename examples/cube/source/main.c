@@ -122,6 +122,7 @@ int main(int argc, char **argv) {
 
 	initVideo();
 	initGraphics();
+	if (gc_arg_int("still", 0)) spinning = 0; // a known picture, for tests that compare the screen
 	gc_mark("ready");
 
 	while (SYS_MainLoop()) {

@@ -3,7 +3,7 @@ import hashlib, os, re, shutil, subprocess, sys, tomllib
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
-DEFAULTS = {'build': 'make GCDEV=1', 'release_build': 'make', 'source': '.', 'elf': '', 'image': 'gcdev:1', 'backend': 'headless', 'sd': '', 'flows': 'flows', 'watch': ['source', 'lib', 'flows', 'Makefile'], 'test': {}, 'budget': {}, 'dolphin': {}, 'unit': '', 'region': 'NTSC-U'}
+DEFAULTS = {'checklist': [], 'prepare': '', 'release': {}, 'build': 'make GCDEV=1', 'release_build': 'make', 'source': '.', 'elf': '', 'image': 'gcdev:1', 'backend': 'headless', 'sd': '', 'flows': 'flows', 'watch': ['source', 'lib', 'flows', 'Makefile'], 'test': {}, 'budget': {}, 'dolphin': {}, 'unit': '', 'region': 'NTSC-U'}
 
 
 def sh(cmd, **k): return subprocess.run([str(c) for c in cmd], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **k)
@@ -20,7 +20,7 @@ class Project:
         self.src = Path(source) if source else self.path(self.c['source'])                              # may be someone else's repo, which then stays untouched apart from its own build output
         self.root = root
 
-    def path(self, p): return (self.dir / os.path.expanduser(p)).resolve()
+    def path(self, p): return (self.dir / os.path.expandvars(os.path.expanduser(p))).resolve()
     @property
     def elf(self): return (self.src / os.path.expanduser(self.c['elf'])).resolve()
 
@@ -42,10 +42,15 @@ class Project:
         return r.stdout
 
     def run(self, command, where=None):
-        return sh(['docker', 'exec', '-w', where or self.src, self.container(), 'sh', '-c', command])
+        go = lambda: sh(['docker', 'exec', '-w', where or self.src, self.container(), 'sh', '-c', command]); r = go()
+        if r.returncode and r.stdout.startswith('OCI runtime exec failed'): sh(['docker', 'rm', '-f', self.container()]); r = go()   # the folder was deleted and made again, and the container still holds the old one
+        return r
 
-    def build(self, command=None, quiet=False):
-        """Returns (ok, output). A build only counts if the program is there afterwards."""
+    def build(self, command=None, quiet=False, fresh=False):
+        """Returns (ok, output). A build only counts if the program is there afterwards. `fresh` is for a new checkout, which may need files made first."""
+        if fresh and self.c['prepare']:
+            r = self.run(self.c['prepare'])
+            if r.returncode: print(r.stdout[-4000:], file=sys.stderr); return False, r.stdout
         r = self.run(command or self.c['build'])
         lines = [l for l in r.stdout.splitlines() if ': warning:' in l or ': error:' in l or 'Error ' in l or 'undefined reference' in l]
         ok = r.returncode == 0 and (command or self.elf.exists())

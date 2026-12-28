@@ -1,6 +1,21 @@
 name = "selftest"
 elf = "selftest-dev.elf"
 
+# The first time on a real console: `gcdev hw checklist`
+checklist = [
+  "The console is on, and Swiss shows its menu on the TV",
+  "Swiss lists the SD card in the SD2SP2 adapter",
+  "Swiss shows a network address on its info page, and it is the one given to `gcdev hw set`",
+  { say = "Swiss answers over the network", run = "gcdev hw check", needed = true },
+  { say = "A program arrives, is driven and sends pictures back", run = "gcdev flow controls --console", needed = true },
+  "The TV showed the test scene, with steady colours and no tearing",
+  "The console came back to Swiss by itself afterwards",
+  { say = "A crash is caught and named", run = "gcdev flow crash --console" },
+  "The console came back to Swiss after the crash too",
+  { say = "Every test passes", run = "gcdev test --console --no-build" },
+  { say = "The hardware limits are measured", run = "sh -c 'cd ../.. && bin/gcdev limits --console'" },
+]
+
 [test.self]
 [test.files]
 args = { scene = "files" }

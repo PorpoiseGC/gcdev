@@ -48,3 +48,16 @@ def read_console(path, font):
         if c in glyphs: return glyphs[c]
         n = int.from_bytes(c); d, ch = min(((int.from_bytes(g) ^ n).bit_count(), ch) for g, ch in glyphs.items()); return ch if d <= 10 else '?'
     return '\n'.join(''.join(nearest(cell(x, y)) for x in range(ox, 633, 8)).rstrip() for y in range(oy, 465, 16)).strip()
+
+
+def difference(a, b, out, ignore=()):
+    """Share of pixels that differ visibly, and a picture of where."""
+    cover = [x for r in ignore for x in ('-draw', f'rectangle {r[0]},{r[1]} {r[0] + r[2] - 1},{r[1] + r[3] - 1}')]; side = lambda f: ['(', str(f), '-fill', 'black', *cover, ')']
+    size = [subprocess.run(['magick', 'identify', '-format', '%w %h', f], stdout=subprocess.PIPE, text=True, check=True).stdout.split() for f in (a, b)]
+    if size[0] != size[1]: return 1.0
+    r = subprocess.run(['magick', *side(a), *side(b), '-metric', 'AE', '-fuzz', '2%', '-compare', '-format', '%[distortion]', '-write', 'info:', str(out)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if r.returncode or not r.stdout: raise RuntimeError(r.stderr)
+    v = float(r.stdout); return v if v <= 1 and '.' in r.stdout else v / (int(size[0][0]) * int(size[0][1]))
+
+
+def colors(f): return int(subprocess.run(['magick', 'identify', '-format', '%k', str(f)], stdout=subprocess.PIPE, text=True, check=True).stdout)

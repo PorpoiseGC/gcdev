@@ -12,10 +12,12 @@ Nothing opens a window, so run it as often as you like. Work in the folder with 
 3. Change the code. `gcdev flow NAME --no-video` takes a few seconds.
 4. **Prove the test works.** Break the code on purpose once and see the flow fail.
 5. `gcdev test`, then `gcdev perf SCENE` if the change touches drawing or a hot path.
-6. For evidence: `gcdev compare FLOW main` gives a side-by-side video. Watch it before you share it.
+6. For evidence: `gcdev compare FLOW main`, then `gcdev report TITLE` makes one page. Look at it before you share it.
 
 ## Rules
 
+- **Open every picture before `gcdev approve`.** Never approve to make a test pass.
+- `gcdev release` prints a publish command. Leave running it to the person, unless they asked you to publish.
 - **Never quote milliseconds from Dolphin**, not even as a rough guide. Counts are exact there; times need `--console`.
 - **Never say something works on hardware unless a `--console` run passed.** `--rehearse` is Dolphin.
 - Wait for a mark, a line of output or a value; never sleep and hope.
@@ -32,4 +34,4 @@ Nothing opens a window, so run it as often as you like. Work in the folder with 
 | What did it print? | `console.log`; `printf` works once `gc_init()` has run |
 | A crash photo from a TV | `gcdev decode SRR0 LR ...` with the matching ELF |
 
-More: `docs/flows.md`, `docs/projects.md`, `docs/profiling.md`, `docs/console.md` in the gcdev repo.
+More: `docs/flows.md`, `docs/projects.md`, `docs/profiling.md`, `docs/console.md`, `docs/releases.md` in the gcdev repo.

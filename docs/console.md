@@ -2,6 +2,18 @@
 
 Works with Swiss on its menu and a network adapter that libogc2 supports, such as an ETH2SP1, ENC28J60 module, or Nintendo's own adapter. The program is sent to Swiss, starts, and calls the Mac back for logs, pictures, input and profiles. When a run ends, the console returns to Swiss.
 
+## Without a modchip
+
+A save game exploit is enough: gcdev only needs Swiss on its menu. With the SD card adapter fitted, the chain is Melee, then gekkoboot from the memory card, then Swiss from the SD card.
+
+1. On the memory card: the exploit save for your exact version of the disc, and gekkoboot as `boot.dol`.
+2. On the SD card in the adapter: Swiss as `ipl.dol`, in the top folder.
+3. Start Melee and set off the exploit. Swiss appears.
+
+You do this once per power-on, not once per run. Swiss leaves a small loader in memory, and when a program exits it starts the first of `autoexec.dol`, `boot.dol`, `boot2.dol` and `ipl.dol` that it finds on an SD card. **So Swiss must be on the SD card under one of those names.** If Swiss itself was started from the memory card and there is no SD card, every run ends in a trip through Melee. This is from Swiss's source; no one has tried it with gcdev yet.
+
+After a hard hang or a power-off, start Melee again. A memory card file from `gcdev release` can take gekkoboot's place to start your own program directly.
+
 ## First run
 
 1. Connect the adapter to the same network as the Mac. Start Swiss.
@@ -10,7 +22,22 @@ Works with Swiss on its menu and a network adapter that libogc2 supports, such a
 4. `cd examples/selftest && gcdev flow controls --console`
 5. `gcdev test --console`, then `cd ../.. && gcdev limits --console`
 
+Or let `gcdev hw checklist` in `examples/selftest` lead you through all of it.
+
 The Mac must accept connections on port 4300. macOS may ask once whether Python may accept incoming connections: allow it.
+
+## Checklists
+
+Some things need eyes on a TV. List them in `gcdev.toml`:
+
+```toml
+checklist = [
+  "The picture is steady on the TV",
+  { say = "Every test passes", run = "gcdev test --console", needed = true },
+]
+```
+
+`gcdev hw checklist` asks one step at a time and runs the commands itself. A `needed` step that fails ends the round. Run it again to go on where you stopped; a new commit starts afresh. The answers go to `hardware/DATE-COMMIT.md` with the equipment. Commit that file.
 
 ## When it goes wrong
 

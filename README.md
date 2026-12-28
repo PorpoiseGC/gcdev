@@ -3,10 +3,13 @@
 A fast development loop for GameCube homebrew: build in under a second, run without a window, drive the controller from a script, read the logs, get crashes as source lines, profile, and do the same on a real console over the network.
 
 ```sh
+gcdev new my-game            # a project that passes its tests on the first run
 gcdev dev                    # rebuild and relaunch on every save, with the log
 gcdev test                   # every self-test and flow, in parallel
 gcdev flow controls          # one scripted scenario, with pictures and a captioned video
 gcdev compare controls main  # the same scenario before and after a change, side by side
+gcdev report 'New menu'      # one page for a person to review
+gcdev release 1.0.0          # SD zip, disc image, card file; started and checked, not published
 gcdev perf --save            # zones, GPU passes, hot functions, budget; keeps a baseline
 gcdev test --console         # the same tests on the console
 gcdev limits --console       # what this console can do
@@ -22,7 +25,7 @@ Needs a Mac with Docker, `brew install ffmpeg imagemagick`, Python 3.12 or later
 2. Build the windowless Dolphin once, about 3 minutes: `gcdev setup-dolphin PATH-TO-DOLPHIN-SOURCE`. SD card tests need a Dolphin that emulates SD cards on a GameCube; the stock one does not.
 3. Check: `gcdev doctor`, then `cd examples/selftest && gcdev sd sd.img && gcdev test`
 
-Then see [projects](docs/projects.md) to add it to a program, [flows](docs/flows.md) to write tests, [profiling](docs/profiling.md), and [the console](docs/console.md). Agents should read [the skill](skill/SKILL.md).
+Then see [projects](docs/projects.md) to add it to a program, [flows](docs/flows.md) to write tests, [profiling](docs/profiling.md), [the console](docs/console.md), and [releases](docs/releases.md). Agents should read [the skill](skill/SKILL.md).
 
 ## What to trust
 

@@ -2,9 +2,9 @@
 import socket, struct, subprocess, sys, tempfile, threading, unittest, zlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
-from gcdev import hw, media, perf
+from gcdev import hw, media, pack, perf, release
 from gcdev.elf import Elf
-from gcdev.project import DEFAULTS
+from gcdev.project import DEFAULTS, Project
 
 
 class Protocol(unittest.TestCase):
@@ -60,5 +60,51 @@ class Docs(unittest.TestCase):
     def test_every_setting_is_documented(self):
         text = (ROOT / 'docs/projects.md').read_text(); self.assertEqual([k for k in DEFAULTS if f'`{k}`' not in text], [])
 
+
+
+def small_dol():
+    """Two sections, as elf2dol would write them."""
+    h = bytearray(256)
+    for i, off, at, n in ((0, 0x100, 0x80003100, 64), (7, 0x140, 0x80003200, 32)): struct.pack_into('>I', h, i * 4, off); struct.pack_into('>I', h, 72 + i * 4, at); struct.pack_into('>I', h, 144 + i * 4, n)
+    struct.pack_into('>I', h, 0xE0, 0x80003100); return bytes(h) + bytes(range(96))
+
+
+class Release(unittest.TestCase):
+    def setUp(self): self.t = tempfile.TemporaryDirectory(); self.d = Path(self.t.name); self.addCleanup(self.t.cleanup)
+
+    def test_card_file_holds_the_program(self):
+        icon = self.d / 'i.png'; pack.make_picture(icon, 'T', 32, 32); dol = small_dol(); card, blocks = pack.card_file(dol, icon, 'Test', 0)
+        self.assertEqual((len(card) - 64) / 8192, blocks); self.assertTrue(release.same_program(card, dol))
+        for at in (64 + 0x940, 64 + 0xE3): bad = bytearray(card); bad[at] ^= 1; self.assertFalse(release.same_program(bytes(bad), dol), hex(at))
+
+    def test_banner_and_pixels(self):
+        f = self.d / 'b.png'; subprocess.run(['magick', '-size', '96x32', 'xc:red', f], check=True); b = pack.banner(f, 'A' * 99, 'Me', 'What')
+        self.assertEqual((len(b), b[0x20:0x22]), (0x1960, b'\xfc\x00')); self.assertEqual(b[0x1820:0x1840], b'A' * 31 + b'\0')
+
+    def test_bad_program_is_refused(self):
+        d = bytearray(small_dol()); struct.pack_into('>I', d, 72, 0x80003104)
+        with self.assertRaises(SystemExit): pack.sections(bytes(d))
+        with self.assertRaises(SystemExit): pack.sections(small_dol()[:300])
+
+    def test_every_problem_is_listed(self):
+        (self.d / 'gcdev.toml').write_text('name = "Bad Name"\n[release]\ntitle = "x"\n'); subprocess.run('git init -q && git add -A && git -c user.name=t -c user.email=t@localhost commit -qm x && touch new', shell=True, cwd=self.d, check=True)
+        p = Project(self.d); found = ' '.join(release.problems(p, p.c['release'], 'one'))
+        for w in ('not a version', 'uncommitted', '`license`', '`elf`', '`category`', 'LICENSE file', 'Bad Name'): self.assertIn(w, found)
+
+
+class Approved(unittest.TestCase):
+    def test_difference(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t); subprocess.run(['magick', '-size', '100x100', 'xc:black', t / 'a.png'], check=True); subprocess.run(['magick', t / 'a.png', '-fill', 'white', '-draw', 'rectangle 10,10 19,19', t / 'b.png'], check=True); go = lambda a, b, **k: media.difference(t / a, t / b, t / 'd.png', **k)
+            self.assertEqual(go('a.png', 'a.png'), 0); self.assertAlmostEqual(go('a.png', 'b.png'), .01, 4); self.assertEqual(go('a.png', 'b.png', ignore=[(10, 10, 10, 10)]), 0); self.assertAlmostEqual(go('a.png', 'b.png', ignore=[(10, 10, 5, 10)]), .005, 4)
+
+
+class Template(unittest.TestCase):
+    def test_new_project_is_complete(self):
+        with tempfile.TemporaryDirectory() as t:
+            subprocess.run([ROOT / 'bin/gcdev', 'new', f'{t}/Star Field'], check=True, stdout=subprocess.PIPE); d = Path(t) / 'Star Field'; self.assertEqual(Project(d).name, 'star-field'); self.assertTrue((d / '.gitignore').exists())
+            for f in d.rglob('*'):
+                if f.is_file() and '.git/' not in str(f) and f.suffix != '.png': self.assertNotRegex(f.read_text(), '@[A-Z]+@', f)
+            self.assertNotEqual(subprocess.run([ROOT / 'bin/gcdev', 'new', d], stderr=subprocess.PIPE).returncode, 0)
 
 if __name__ == '__main__': unittest.main()

@@ -13,16 +13,19 @@ EXCEPTIONS = {1: 'machine check', 2: 'bad memory access', 3: 'jump to a bad addr
 
 
 class FlowError(AssertionError): pass
+def slug(name): return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
 
 
 class Session:
-    backend = ''; crash_wait = .3
+    backend = ''; crash_wait = .3; limit = 90
 
-    def __init__(self, project, elf, label='run', out=None, args=None, watch=(), sd=None, video=True, quiet=False, settings=None):
+    def __init__(self, project, elf, label='run', out=None, args=None, watch=(), sd=None, video=True, quiet=False, settings=None, program=None):
         self.project, self.elf, self.label, self.quiet, self.want_video = project, Elf(elf), label, quiet, video
         self.dir = Path(out or project.out / 'runs') / label
         shutil.rmtree(self.dir, ignore_errors=True); self.dir.mkdir(parents=True)
         self.args, self.sd, self.settings = dict(args or {}), sd, dict(settings or {})
+        self.program = Path(program) if program else None                                             # a disc image or DOL to start instead; the ELF still supplies the names
+        self.approved, self.pictures_checked = None, []
         self.steps, self.shots, self.values, self.checks, self.crash, self.text, self.pos = [], [], {}, [], None, '', 0
         self.watched = {}; self.names = {}
         for w in watch: self.track(w)
@@ -41,6 +44,7 @@ class Session:
             if v: return v
             if self.crash: time.sleep(self.crash_wait); self.pump(); raise FlowError(f'the program crashed while waiting for {what}')
             if not self.alive(): self.pump(); raise FlowError(f'the program ended while waiting for {what}')
+            if time.time() - self.t0 > self.limit: raise FlowError(f'the whole run took longer than {self.limit:g}s, so a loop in the flow may never end. It was waiting for {what}. Set LIMIT in the flow if it needs longer')
             if time.time() > end: raise FlowError(f'timed out after {timeout:g}s waiting for {what}' + self.whereabouts())
             time.sleep(.01)
 
@@ -95,6 +99,23 @@ class Session:
     def press(self, button, hold=.1): self.hold(button); self.wait(hold); self.release(button); self.wait(hold)
     buttons = 0
 
+    def match(self, name, tolerance=.0005, ignore=(), timeout=4):
+        """The screen must look like the approved picture. `tolerance` is the share of pixels that may differ; `ignore` lists (x, y, width, height) areas such as a clock. The flow goes on either way, so one run collects every difference."""
+        if self.backend != 'headless' or not self.approved:
+            self.shot(name); self.pictures_checked.append({'name': name, 'status': 'skipped', 'why': 'approved pictures are only comparable in the windowless Dolphin that made them'}); return
+        want = self.approved / (slug(name) + '.png'); r = {'name': name, 'approved': str(want)}; end = time.time() + timeout
+        if not want.exists(): self.wait(.5); self.shot(name); self.pictures_checked.append(r | {'status': 'new', 'file': self.shots[-1]['file']}); return
+        while True:
+            self.shot(name); s = self.shots[-1]; f = self.dir / s['file']; diff = f.with_suffix('.diff.png'); share = media.difference(want, f, diff, ignore)
+            if share <= tolerance or time.time() > end: break
+            f.unlink(); diff.unlink(missing_ok=True); self.shots.pop(); self.wait(.1)
+        ok = share <= tolerance; self.pictures_checked.append(r | {'status': 'same' if ok else 'changed', 'share': share, 'file': s['file']} | ({} if ok else {'diff': diff.name}))
+        if ok: diff.unlink(missing_ok=True)
+
+    def colors(self):
+        """How many colours the last picture has. One means a blank screen."""
+        return media.colors(self.dir / self.shots[-1]['file'])
+
     # ---- shared plumbing ----
     def track(self, name): a = self.elf.address(name); self.watched[name] = a; self.names[a] = name
     def line(self, l):
@@ -125,6 +146,8 @@ class Session:
                 except Exception: pass
             wall = time.time() - self.t0; self.stop(); self.pump()
         if self.crash and not error and not self.expected_crash: error = 'the program crashed'
+        odd = [x for x in self.pictures_checked if x['status'] in ('new', 'changed')]
+        if odd and not error: error = '; '.join(f"{x['name']}: " + ('no approved picture yet' if x['status'] == 'new' else f"{x['share']:.2%} of the picture changed") for x in odd) + '. Look at them, then `gcdev approve` if they are right'
         return self.report(error, wall)
 
     def explain_crash(self):
@@ -142,7 +165,7 @@ class Session:
         faults = sorted({l.strip()[:200] for l in log.splitlines() if FAULTS.search(l)})[:20]
         said = [l for l in self.text.splitlines() if l.strip() and not l.startswith('@gc ')]
         r = {'pass': error is None, 'error': error, 'label': self.label, 'backend': self.backend, 'program': str(self.elf.path), 'seconds': round(wall, 2), 'steps': self.steps,
-             'checks': {'passed': sum(c['ok'] for c in self.checks), 'failed': [c for c in self.checks if not c['ok']]}, 'crash': crash, 'faults': faults, 'values': {k: v for k, v in self.values.items() if k}, 'shots': self.shots, 'last_output': said[-15:], 'folder': str(self.dir)}
+             'checks': {'passed': sum(c['ok'] for c in self.checks), 'failed': [c for c in self.checks if not c['ok']]}, 'crash': crash, 'faults': faults, 'values': {k: v for k, v in self.values.items() if k}, 'shots': self.shots, 'pictures': self.pictures_checked, 'last_output': said[-15:], 'folder': str(self.dir)}
         (self.dir / 'result.json').write_text(json.dumps(r, indent=1))
         md = [f"# {self.label}: {'pass' if r['pass'] else 'FAIL'}", '', f"{r['seconds']} s, {self.where}."]
         if error: md += ['', f'**{error}**']
@@ -174,7 +197,7 @@ class Dolphin(Session):
         core |= self.settings
         ini = lambda d: ''.join(f'[{s}]\n' + ''.join(f'{k} = {v}\n' for k, v in kv.items()) for s, kv in d.items())
         (P / 'Config/Dolphin.ini').write_text(ini({'Analytics': {'Enabled': 'False', 'PermissionAsked': 'True'}, 'Core': core, 'Interface': {'ConfirmStop': 'False', 'UsePanicHandlers': 'False'}, 'DSP': {'Backend': 'No Audio Output'}, 'Input': {'BackgroundInput': 'True'}, 'Movie': {'DumpFrames': 'True', 'DumpFramesSilent': 'True'}, 'AutoUpdate': {'UpdateTrack': ''}}))
-        (P / 'Config/GFX.ini').write_text(ini({'Settings': {'DumpFramesAsImages': 'True'}, 'GameSpecific': {'PerfQueriesEnable': 'True'}, 'Hacks': {'EFBAccessEnable': 'True', 'XFBToTextureEnable': 'False', 'ImmediateXFBEnable': 'False'}}))
+        (P / 'Config/GFX.ini').write_text(ini({'Settings': {'DumpFramesAsImages': 'True'}, 'GameSpecific': {'PerfQueriesEnable': 'True'}, 'Hacks': {'SkipDuplicateXFBs': 'False', 'EFBAccessEnable': 'True', 'XFBToTextureEnable': 'False', 'ImmediateXFBEnable': 'False'}}))
         (P / 'Config/Logger.ini').write_text(ini({'Logs': dict.fromkeys(('OSREPORT', 'BOOT', 'MASTER', 'POWERPC', 'VIDEO'), 'True'), 'Options': {'Verbosity': 3, 'WriteToConsole': 'True', 'WriteToFile': 'False'}}))
         axes = ''.join(f'{s}/{d} = `Axis {a}`\n' for s, n in (('Main Stick', 'MAIN'), ('C-Stick', 'C')) for d, a in (('Up', n + ' Y +'), ('Down', n + ' Y -'), ('Left', n + ' X -'), ('Right', n + ' X +')))
         (P / 'Config/GCPadNew.ini').write_text('[GCPad1]\nDevice = Pipe/0/pad\n' + ''.join(f'{v} = `Button {k}`\n' for k, v in PIPES.items()) + axes)
@@ -188,7 +211,7 @@ class Dolphin(Session):
         if where:
             (P / 'MemoryWatcher/Locations.txt').write_text(''.join(f'{a:x}\n' for a in where))
             self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); self.sock.bind(str(P / 'MemoryWatcher/MemoryWatcher')); threading.Thread(target=self.memory, daemon=True).start()
-        prog = self.elf.path; b = self.elf.with_args(self.args)
+        prog = self.program or self.elf.path; b = None if self.program else self.elf.with_args(self.args)
         if b: prog = P / 'program.elf'; prog.write_bytes(b)
         self.log = open(P / 'log', 'wb')
         cmd = [APPS[self.backend], *(['-p', 'headless'] if self.backend == 'headless' else ['-b']), '-u', P, '-e', prog]
@@ -247,7 +270,7 @@ class Dolphin(Session):
         def ready():
             return next((p for p in reversed(self.frames()[-4:]) if open(p, 'rb').read().endswith(b'IEND\xaeB`\x82')), None)
         if force: src = ready()
-        else: self.wait(.1); src = self.until('a picture', ready)
+        else: n = len(self.frames()); self.until('a new picture', lambda: len(self.frames()) >= n + 3); src = self.until('a picture', ready)   # the first ones may have been drawn before the call
         if src: self.keep(name, lambda out: shutil.copy(src, out))
     def read_crash_screen(self, picture):
         """For programs built without the runtime, such as Swiss: get the addresses from the picture."""
@@ -258,7 +281,7 @@ class Dolphin(Session):
         dump = text.split('STACK DUMP:')[-1].split('CODE DUMP')[0]
         self.crash = {'kind': EXCEPTIONS.get(names.get(kind[1] if kind else ''), kind[1] if kind else 'exception'), 'pc': hexes['SRR0'], 'lr': hexes.get('LR', 0), 'address': hexes.get('DAR', 0), 'frames': [int(x, 16) for x in re.findall(r'\b[0-9a-f]{8}\b', dump)[2:]], 'screen': text}
     def keep(self, name, write):
-        f = self.dir / f"{len(self.shots) + 1:02d}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}.png"
+        f = self.dir / f"{len(self.shots) + 1:02d}-{slug(name)}.png"
         write(f); self.shots.append({'name': name, 'file': f.name, 'at': round(time.time() - self.t0, 2)}); return f
 
     def stop(self):
@@ -332,7 +355,7 @@ class Console(Session):
         else: n = len(self.pictures); self.tell('shot'); self.until('the picture to arrive', lambda: len(self.pictures) > n, 15)
         w, h, d = self.pictures[-1]
         if not w: raise FlowError('the console had no picture to send')
-        f = self.dir / f"{len(self.shots) + 1:02d}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}.png"; media.yuyv_png(d, w, h, f); self.shots.append({'name': name, 'file': f.name, 'at': round(time.time() - self.t0, 2)})
+        f = self.dir / f"{len(self.shots) + 1:02d}-{slug(name)}.png"; media.yuyv_png(d, w, h, f); self.shots.append({'name': name, 'file': f.name, 'at': round(time.time() - self.t0, 2)})
     def stop(self):
         if self.conn:
             try: self.tell('quit'); time.sleep(.2)                                                    # exit(0) goes back to Swiss, ready for the next build
