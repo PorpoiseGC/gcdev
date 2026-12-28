@@ -21,7 +21,7 @@ def remember(**k): SUPPORT.mkdir(parents=True, exist_ok=True); SETTINGS.write_te
 def fetch_dolphin(to):
     """Downloads the source of the version that the patches are made for, without its history."""
     print(f'Downloading Dolphin {COMMIT[:7]} from {DOLPHIN}'); git = ['git', '-C', to]; to.mkdir(parents=True)
-    for cmd in (['git', 'init', '-q', to], [*git, 'fetch', '-q', '--depth', '1', DOLPHIN, COMMIT], [*git, 'checkout', '-q', 'FETCH_HEAD'], [*git, *(x for n in NOT_NEEDED for x in ('-c', f'submodule.{n}.update=none')), 'submodule', '-q', 'update', '--init', '--depth', '1', '--jobs', '8']):
+    for cmd in (['git', 'init', '-q', to], [*git, 'fetch', '-q', '--depth', '1', DOLPHIN, COMMIT], [*git, 'checkout', '-q', 'FETCH_HEAD'], [*git, *(x for n in NOT_NEEDED for x in ('-c', f'submodule.{n}.update=none')), 'submodule', '-q', 'update', '--init', '--recursive', '--depth', '1', '--jobs', '8']):
         r = sh(cmd)
         if r.returncode: raise SystemExit(f"{' '.join(map(str, cmd))}: {r.stdout}{r.stderr}")
 
