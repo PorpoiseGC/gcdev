@@ -1,6 +1,6 @@
 # @TITLE@
 
-A GameCube program built with libogc2 and [gcdev](https://github.com/PorpoiseGC/gcdev).
+A GameCube program built with [libogc2](https://github.com/extremscorner/libogc2) and [gcdev](https://github.com/PorpoiseGC/gcdev).
 
 | | |
 |---|---|

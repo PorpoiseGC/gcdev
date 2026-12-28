@@ -11,7 +11,7 @@ gcdev builds your GameCube program, plays it from a script, and shows what happe
 
 *`gcdev compare` plays the same script on two versions.*
 
-**An early preview.** It has run in Dolphin, and not yet on a real console. Porpoise, a framework for writing games in Rust, uses gcdev underneath. It is on its way to [PorpoiseGC](https://github.com/PorpoiseGC).
+**An early preview.** It has run in Dolphin, and not yet on a real console. If you would like to write in Rust, look at [Porpoise](https://gamecube.guide/porpoise/), which uses gcdev underneath. These docs are also [on gamecube.guide](https://gamecube.guide/gcdev/docs/), with a search.
 
 ```sh
 gcdev new my-game            # a project that passes its tests on the first run

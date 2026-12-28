@@ -16,7 +16,7 @@
 | `NAME-VERSION.iso` | Dolphin or a disc drive replacement |
 | `NAME-VERSION.gci` | a memory card, for save game exploits that start `boot.dol` |
 | `NAME-VERSION.elf` | keep it: it turns a crash photo from a user into source lines with `gcdev decode --elf` |
-| `depot-manifest.json` | a draft for the Dolphin Depot catalogue, checked against its schema when that is on this computer |
+| `depot-manifest.json` | a draft for the [Dolphin Depot](https://github.com/DolphinDepot/registry) catalogue, checked against its schema when that is on this computer |
 | `NOTES.md`, `SHA256SUMS`, `LICENSE`, `THIRD-PARTY.txt` | release text, checksums, licences |
 
 ```toml

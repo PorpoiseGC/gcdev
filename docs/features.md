@@ -1,6 +1,6 @@
 # What is in the box
 
-gcdev is one command with everything around your C code: building, running, testing, looking, measuring and packing. Your program stays a normal libogc2 program with a Makefile.
+gcdev is one command with everything around your C code: building, running, testing, looking, measuring and packing. Your program stays a normal [libogc2](https://github.com/extremscorner/libogc2) program with a Makefile.
 
 ## While you write
 

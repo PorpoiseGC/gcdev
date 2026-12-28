@@ -1,10 +1,10 @@
 # The console
 
-Works with Swiss on its menu and a network adapter that libogc2 supports, such as an ETH2SP1, ENC28J60 module, or Nintendo's own adapter. The program is sent to Swiss, starts, and calls the Mac back for logs, pictures, input and profiles. When a run ends, the console returns to Swiss.
+Works with [Swiss](https://github.com/emukidid/swiss-gc) on its menu and a network adapter that libogc2 supports, such as an ETH2SP1, ENC28J60 module, or Nintendo's own adapter. The program is sent to Swiss, starts, and calls the Mac back for logs, pictures, input and profiles. When a run ends, the console returns to Swiss.
 
 ## Without a modchip
 
-A save game exploit is enough: gcdev only needs Swiss on its menu. With the SD card adapter fitted, the chain is Melee, then gekkoboot from the memory card, then Swiss from the SD card.
+A save game exploit is enough: gcdev only needs Swiss on its menu. With the SD card adapter fitted, the chain is Melee, then [gekkoboot](https://github.com/redolution/gekkoboot) from the memory card, then Swiss from the SD card.
 
 1. On the memory card: the exploit save for your exact version of the disc, and gekkoboot as `boot.dol`.
 2. On the SD card in the adapter: Swiss as `ipl.dol`, in the top folder.
