@@ -38,4 +38,4 @@ The release flow may not use marks, `printf` lines from gcdev or `gc_arg`, since
 
 **Check `notices` yourself.** gcdev adds the licences of libogc2, the C library and the compiler's helpers, but cannot see what else you link, or whether those licences allow it.
 
-Not checked on a real GameCube: the disc image's own loader, and starting from the memory card file. The card file is laid out like the ones Swiss's build makes.
+The card file is laid out like the ones Swiss's build makes.

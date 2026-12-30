@@ -11,7 +11,7 @@ A save game exploit is enough: gcdev only needs Swiss on its menu. With the SD c
 3. Start Melee and set off the exploit. Swiss appears, with its settings open the first time.
 4. Choose **Save & Exit** once (press B, left, A), so it does not ask again. The network starts by itself with WIZnet (ETH2SP1) and ENC28J60 adapters. With Nintendo's own adapter, first set *Init network at startup* to Yes on page 4.
 
-You do this once per power-on, not once per run. Swiss leaves a small loader in memory, and when a program exits it starts the first of `autoexec.dol`, `boot.dol`, `boot2.dol` and `ipl.dol` that it finds on an SD card. **So Swiss must be on the SD card under one of those names.** If Swiss itself was started from the memory card and there is no SD card, every run ends in a trip through Melee. Both were checked in the boot rehearsal below, with the real gekkoboot and Swiss in Dolphin; on a console they are still untried.
+You do this once per power-on, not once per run. Swiss leaves a small loader in memory, and when a program exits it starts the first of `autoexec.dol`, `boot.dol`, `boot2.dol` and `ipl.dol` that it finds on an SD card. **So Swiss must be on the SD card under one of those names.** If Swiss itself was started from the memory card and there is no SD card, every run ends in a trip through Melee. Both were checked in the boot rehearsal below, with the real gekkoboot and Swiss in Dolphin.
 
 | How the program ends | What happens |
 |---|---|

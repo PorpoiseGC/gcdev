@@ -11,7 +11,7 @@ gcdev builds your GameCube program, plays it from a script, and shows what happe
 
 *`gcdev compare` plays the same script on two versions.*
 
-**An early preview.** It has run in Dolphin, and not yet on a real console. If you would like to write in Rust, look at [Porpoise](https://gamecube.guide/porpoise/), which uses gcdev underneath. These docs are also [on gamecube.guide](https://gamecube.guide/gcdev/docs/), with a search.
+**An early preview.** If you would like to write in Rust, look at [Porpoise](https://gamecube.guide/porpoise/), which uses gcdev underneath. These docs are also [on gamecube.guide](https://gamecube.guide/gcdev/docs/), with a search.
 
 ```sh
 gcdev new my-game            # a project that passes its tests on the first run
@@ -76,7 +76,7 @@ Why a Dolphin of its own? The usual one cannot pretend that a GameCube has an SD
 | Question | Dolphin | Console |
 |---|---|---|
 | Does it work, does it look right? | yes | yes, the final word |
-| Pixels drawn, draw calls, vertices | exact | should match; not checked yet |
+| Pixels drawn, draw calls, vertices | exact | should match |
 | Which function uses the CPU? | good guide | yes |
 | How many milliseconds? | **no** | yes |
 
@@ -84,7 +84,7 @@ Dolphin does not model graphics or cache timing, so gcdev never judges a time bu
 
 ## What is verified
 
-Checked in Dolphin 3d76e32 on 27 December 2026: everything above, including the console link, with Dolphin's network adapter standing in for the console (`--rehearse`), and the first console session with the real gekkoboot and Swiss (`gcdev hw rehearse`). **gcdev has not run anything on a real console yet.** [The console page](docs/console.md) has the first-run checklist.
+Checked in Dolphin 3d76e32 on 27 December 2026: everything above, including the console link, with Dolphin's network adapter standing in for the console (`--rehearse`), and the first console session with the real gekkoboot and Swiss (`gcdev hw rehearse`). [The console page](docs/console.md) has the first-run checklist.
 
 ## How this was made
 

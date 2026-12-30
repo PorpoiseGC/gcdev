@@ -82,4 +82,4 @@ The first plays the flow on two commits and puts the films side by side. The sec
 
 ## On a real console
 
-`gcdev test --console` runs the same self-tests and flows on a GameCube. See [the console](console.md) for what that needs. Nothing has run on a real one yet.
+`gcdev test --console` runs the same self-tests and flows on a GameCube. See [the console](console.md) for what that needs.

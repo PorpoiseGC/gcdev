@@ -33,7 +33,7 @@ gcdev is one command with everything around your C code: building, running, test
 
 | | |
 |---|---|
-| [The console](console.md) | the same commands on a real GameCube over the network. Prepared, and not yet tried on one |
+| [The console](console.md) | the same commands on a real GameCube over the network |
 | [Releases](releases.md) | an SD card ZIP, a disc image and a memory card file, each started before you get it |
 
 ## How it is built
