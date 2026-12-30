@@ -33,6 +33,10 @@ def own_copy(source, copy):
     return ['cp', '-Rcp', source, copy], ['git', '-C', copy, 'checkout', '-qf', 'HEAD']
 
 
+# The windowless Dolphin never uses the speakers, also when it is started by hand. Its sound can still go to a file (DumpAudio)
+QUIET = '#!/bin/sh\nexec "$(dirname "$0")/dolphin-real" -C "Dolphin.DSP.Backend=No Audio Output" "$@"\n'
+
+
 def build_dolphin(source=None, build=None):
     """Builds a private copy of the last commit, so the source folder is never touched, then packs a small app bundle: on a Mac, Dolphin only finds its data files inside one."""
     missing = [t for t in ('cmake', 'ninja', 'pkg-config') if not shutil.which(t)]
@@ -49,7 +53,8 @@ def build_dolphin(source=None, build=None):
         print('+ ' + ' '.join(map(str, cmd))); r = sh(cmd)
         if r.returncode: raise SystemExit(r.stdout[-3000:])
     done = SUPPORT / 'Dolphin.app'; new = SUPPORT / 'Dolphin.new'; shutil.rmtree(new, ignore_errors=True); app = new / 'Contents'; (app / 'MacOS').mkdir(parents=True); (app / 'Resources').mkdir()
-    shutil.copy(build / 'Binaries/dolphin-emu-nogui', app / 'MacOS'); shutil.copytree(source / 'Data/Sys', app / 'Resources/Sys')
+    shutil.copy(build / 'Binaries/dolphin-emu-nogui', app / 'MacOS/dolphin-real'); (app / 'MacOS/dolphin-emu-nogui').write_text(QUIET); (app / 'MacOS/dolphin-emu-nogui').chmod(0o755)
+    shutil.copytree(source / 'Data/Sys', app / 'Resources/Sys')
     (app / 'Info.plist').write_text('<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>dolphin-emu-nogui</string><key>CFBundleIdentifier</key><string>local.gcdev.dolphin</string><key>LSUIElement</key><true/></dict></plist>')
     (app / 'Resources/built-from.txt').write_text(f'{commit}\n'); shutil.rmtree(done, ignore_errors=True); new.rename(done); print(f'Windowless Dolphin ready, from {commit}')
 
