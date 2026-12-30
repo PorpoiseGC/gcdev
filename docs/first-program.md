@@ -9,20 +9,20 @@ gcdev new moon-lander --title "Moon Lander"
 ```
 
 ```text
-moon-lander
+moon-lander/
 ├── Makefile
-├── gcdev.toml          settings, a budget, and what a release needs
-├── source
-│   ├── game.c          the rules. It knows nothing about the GameCube
+├── gcdev.toml         # Settings, a budget, and what a release needs
+├── source/
+│   ├── game.c         # The rules. It knows nothing about the GameCube
 │   ├── game.h
-│   └── main.c          the picture and the controller
-├── tests/test_game.c   tests of the rules
-├── flows
-│   ├── play.py         plays the program
-│   ├── release.py      plays the finished files
-│   └── approved        how the screen should look
-├── lib/gcdev           the runtime
-└── .github             builds and tests every change on GitHub
+│   └── main.c         # The picture and the controller
+├── tests/test_game.c  # Tests of the rules
+├── flows/
+│   ├── play.py        # Plays the program
+│   ├── release.py     # Plays the finished files
+│   └── approved/      # How the screen should look
+├── lib/gcdev/         # The runtime
+└── .github/           # Builds and tests every change on GitHub
 ```
 
 It is a square that you move with the stick, and A changes its colour. That is little, but every part is there.
