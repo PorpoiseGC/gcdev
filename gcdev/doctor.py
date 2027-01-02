@@ -6,8 +6,8 @@ from .session import APPS, SUPPORT
 
 FLAGS = '-G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_QT=OFF -DENABLE_NOGUI=ON -DENABLE_VULKAN=OFF -DENABLE_AUTOUPDATE=OFF -DENABLE_ANALYTICS=OFF -DENABLE_TESTS=OFF -DUSE_DISCORD_PRESENCE=OFF'.split()
 SETTINGS = SUPPORT / 'settings.json'
-# Our fork: Dolphin Depot's version, because it emulates an SD card on a GameCube, with fixes for cards and networks. Each fix is a commit there
-DOLPHIN, COMMIT = 'https://github.com/PorpoiseGC/dolphin.git', '2f127661092d44e885b21f2b73964bd21029259d'
+# Our fork: Dolphin Depot's version, because it emulates an SD card on a GameCube, with fixes for cards, networks and Swiss. Each fix is a commit there
+DOLPHIN, COMMIT = 'https://github.com/PorpoiseGC/dolphin.git', '08e525ca016c66a755204edf4274068a8631d35d'
 NOT_NEEDED = ('Externals/Qt', 'Externals/FFmpeg-bin')      # large, and only for Windows
 
 
