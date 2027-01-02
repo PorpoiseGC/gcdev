@@ -57,7 +57,7 @@ brew install ffmpeg imagemagick cmake ninja pkg-config
 
 Now make [your first program](docs/first-program.md). To add gcdev to a program that you already have, see [projects](docs/projects.md).
 
-Why a Dolphin of its own? The usual one cannot pretend that a GameCube has an SD card. This one can, and it has six fixes that programs with cards, networks or Swiss need. It is [our fork of Dolphin](https://github.com/PorpoiseGC/dolphin), where each fix is a commit that says what it does and why. It is not official Dolphin: if something goes wrong with it, tell us and not the Dolphin team.
+Why a Dolphin of its own? The usual one cannot pretend that a GameCube has an SD card. This one can, and it has eight fixes that programs with cards, networks or Swiss need. It is [our fork of Dolphin](https://github.com/PorpoiseGC/dolphin), where each fix is a commit that says what it does and why. It is not official Dolphin: if something goes wrong with it, tell us and not the Dolphin team.
 
 ## More to read
 
