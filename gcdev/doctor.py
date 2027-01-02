@@ -34,7 +34,7 @@ def own_copy(source, copy):
 
 
 # The windowless Dolphin never uses the speakers, also when it is started by hand. Its sound can still go to a file (DumpAudio)
-QUIET = '#!/bin/sh\nexec "$(dirname "$0")/dolphin-real" -C "Dolphin.DSP.Backend=No Audio Output" "$@"\n'
+QUIET = '#!/bin/sh\nexec "$(dirname "$(realpath "$0")")/dolphin-real" -C "Dolphin.DSP.Backend=No Audio Output" "$@"\n'
 
 
 def build_dolphin(source=None, build=None):
